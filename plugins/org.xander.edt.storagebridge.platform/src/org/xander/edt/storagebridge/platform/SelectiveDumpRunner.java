@@ -200,6 +200,48 @@ public final class SelectiveDumpRunner {
     }
 
     /**
+     * Add referenced, otherwise unchanged objects to the staged native XML as
+     * import context, in the same way as completeNativeRoot(): a SEPARATE
+     * -listFile export, then copy its XML files into the stage. Files already
+     * present in the stage (the changed objects themselves, the root) are
+     * never overwritten, and the stage's own ConfigDumpInfo.xml is neither
+     * required nor touched.
+     *
+     * @return number of copied files
+     */
+    public int addTransportDependencies(SelectiveDumpRequest request,
+            Path nativeXml, BooleanSupplier cancelled)
+            throws IOException, InterruptedException {
+        if (!Files.isDirectory(nativeXml, LinkOption.NOFOLLOW_LINKS)
+                || Files.isSymbolicLink(nativeXml)) {
+            throw new IOException("Native incremental XML directory missing");
+        }
+        int copied = 0;
+        try (var dependencies = export(request, cancelled)) {
+            Path source = dependencies.xmlDirectory();
+            try (Stream<Path> files = Files.walk(source)) {
+                for (Path file : files.toList()) {
+                    if (Files.isSymbolicLink(file)) {
+                        throw new IOException("Symbolic link in native 1C XML");
+                    }
+                    if (!Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)
+                            || file.equals(source.resolve("ConfigDumpInfo.xml"))) {
+                        continue;
+                    }
+                    Path destination = nativeXml.resolve(source.relativize(file));
+                    if (Files.exists(destination, LinkOption.NOFOLLOW_LINKS)) {
+                        continue;
+                    }
+                    Files.createDirectories(destination.getParent());
+                    Files.copy(file, destination);
+                    copied++;
+                }
+            }
+        }
+        return copied;
+    }
+
+    /**
      * Read the actual 1C Configuration.xml ChildObjects/Language list, as
      * GitConverter does; never infer language names from token inventories.
      */

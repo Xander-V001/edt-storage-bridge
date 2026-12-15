@@ -1166,23 +1166,39 @@ public final class ReceiveChangesCoordinator {
                 // degrades them; the merge then writes the degraded values.
                 // Export the referenced objects as transport dependencies.
                 // They are not requested owners, so exactScope ignores them.
+                // A separate export copied into the stage (like the root),
+                // so the native -update manifest is neither needed nor changed.
+                // Failure here is NOT fatal: the receive continues exactly as
+                // before this context existed; the warning stays in the log.
                 try {
                     var referenced = ReferenceDependencyPlanner.plan(
                         export.xmlDirectory(), allCurrentMetadata,
                         plan.exportable());
-                    if (!referenced.isEmpty()) {
+                    // Same owner completion as for changed objects (forms,
+                    // templates): the EDT importer gets a familiar shape.
+                    var context = referenced.isEmpty() ? List.<String>of()
+                        : SelectiveDumpPlanner.planIncludingRelated(
+                            referenced, allCurrentMetadata).exportable();
+                    if (!context.isEmpty()) {
                         phase.set("Довыгрузка объектов, на которые ссылаются изменения");
-                        new SelectiveDumpRunner().supplement(
+                        int copied = new SelectiveDumpRunner().addTransportDependencies(
                             new SelectiveDumpRequest(executable, transport,
-                                referenced, Duration.ofMinutes(30),
+                                context, Duration.ofMinutes(30),
                                 settings.infobaseUsername(),
                                 settings.infobasePassword()),
                             export.xmlDirectory(), jobProgress::isCanceled);
+                        BridgeActivator.getDefault().getLog().info(
+                            "Referenced import context: objects="
+                            + referenced.size() + "; copiedFiles=" + copied);
                     }
-                } catch (IOException | InterruptedException failure) {
+                } catch (InterruptedException | java.io.InterruptedIOException cancelled) {
                     export.close();
                     export = null;
-                    throw failure;
+                    throw cancelled;
+                } catch (IOException failure) {
+                    BridgeActivator.getDefault().getLog().warn(
+                        "Referenced import context was not added; continuing "
+                        + "without it: " + failure.getClass().getSimpleName());
                 }
                 if (!intermediaryInventoryUnchanged(journal, detect, jobProgress)) {
                     export.close();

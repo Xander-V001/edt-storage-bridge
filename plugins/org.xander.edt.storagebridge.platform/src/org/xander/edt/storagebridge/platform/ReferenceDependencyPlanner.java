@@ -35,7 +35,8 @@ import java.util.stream.Stream;
  * exact name exists in the current native ConfigDumpInfo inventory. Unknown
  * spellings are ignored, never guessed: a missed reference keeps the previous
  * behaviour and never widens the merge scope. Only one level is collected;
- * an owner is exported without its separately developed forms/templates.
+ * the caller completes each owner like a changed one (forms/templates) and
+ * copies the separate export into the stage without overwriting files.
  */
 public final class ReferenceDependencyPlanner {
     private ReferenceDependencyPlanner() {}
