@@ -56,6 +56,7 @@ import org.xander.edt.storagebridge.platform.RepositoryLatestRevisionReader;
 import org.xander.edt.storagebridge.platform.SelectiveDumpRequest;
 import org.xander.edt.storagebridge.platform.SelectiveDumpRunner;
 import org.xander.edt.storagebridge.platform.RemoteReceiveScopePlanner;
+import org.xander.edt.storagebridge.platform.ReferenceDependencyPlanner;
 
 /**
  * Receive from ONE existing repository-connected intermediary directly into
@@ -1158,6 +1159,30 @@ public final class ReceiveChangesCoordinator {
                         export = null;
                         throw failure;
                     }
+                }
+                // The isolated EDT import cannot resolve references to objects
+                // outside the patch (CatalogRef.X types, ExchangePlanRef.X
+                // command parameters, CommonPicture.X in DCS appearance) and
+                // degrades them; the merge then writes the degraded values.
+                // Export the referenced objects as transport dependencies.
+                // They are not requested owners, so exactScope ignores them.
+                try {
+                    var referenced = ReferenceDependencyPlanner.plan(
+                        export.xmlDirectory(), allCurrentMetadata,
+                        plan.exportable());
+                    if (!referenced.isEmpty()) {
+                        phase.set("Довыгрузка объектов, на которые ссылаются изменения");
+                        new SelectiveDumpRunner().supplement(
+                            new SelectiveDumpRequest(executable, transport,
+                                referenced, Duration.ofMinutes(30),
+                                settings.infobaseUsername(),
+                                settings.infobasePassword()),
+                            export.xmlDirectory(), jobProgress::isCanceled);
+                    }
+                } catch (IOException | InterruptedException failure) {
+                    export.close();
+                    export = null;
+                    throw failure;
                 }
                 if (!intermediaryInventoryUnchanged(journal, detect, jobProgress)) {
                     export.close();
