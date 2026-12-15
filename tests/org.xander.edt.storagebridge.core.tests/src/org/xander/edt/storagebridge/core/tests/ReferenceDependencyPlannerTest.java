@@ -108,6 +108,13 @@ public final class ReferenceDependencyPlannerTest {
             Path roles = Files.createDirectories(root.resolve("Roles/Роль/Ext"));
             Files.writeString(roles.resolve("Rights.xml"),
                 "<name>Catalog.Организации</name>", StandardCharsets.UTF_8);
+            // Configuration root is transport context only, never scanned.
+            Files.writeString(root.resolve("Configuration.xml"),
+                "<DefaultRole>Role.ПолныеПрава</DefaultRole>", StandardCharsets.UTF_8);
+            Path rootExt = Files.createDirectories(root.resolve("Ext"));
+            Files.writeString(rootExt.resolve("CommandInterface.xml"),
+                "<Command>Catalog.Организации.StandardCommand.OpenList</Command>",
+                StandardCharsets.UTF_8);
             Files.writeString(root.resolve("ConfigDumpInfo.xml"),
                 "<Metadata name=\"Report.АнализПравДоступа\"/>",
                 StandardCharsets.UTF_8);

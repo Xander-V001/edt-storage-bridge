@@ -96,6 +96,18 @@ public final class ReferenceDependencyPlanner {
                     continue;
                 }
                 String name = file.getFileName().toString();
+                // The configuration root (Configuration.xml, its Ext and
+                // Languages) is only import context here: a root change
+                // always takes the full route, so the root is never merged
+                // selectively. Its command interface/home page reference
+                // hundreds of objects that would only slow the receive.
+                Path relative = nativeXml.relativize(file);
+                String top = relative.getName(0).toString();
+                if ((relative.getNameCount() == 1 && "Configuration.xml".equals(name))
+                        || (relative.getNameCount() > 1
+                            && ("Ext".equals(top) || "Languages".equals(top)))) {
+                    continue;
+                }
                 // Rights.xml of a changed role lists nearly every object of
                 // the configuration; collecting it would turn a fast receive
                 // into an almost complete export. EDT keeps role rights as
