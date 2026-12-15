@@ -48,6 +48,10 @@ public final class GitCli {
         cmd.add(dir.toString());
         cmd.add("-c");
         cmd.add("core.quotepath=false");
+        // Windows: configuration object names make paths longer than 260
+        // characters (observed on the converted ZUP sources, 16.12.2026).
+        cmd.add("-c");
+        cmd.add("core.longpaths=true");
         java.util.Collections.addAll(cmd, args);
         Path out = Files.createTempFile("edt-storage-git-", ".out");
         Path err = Files.createTempFile("edt-storage-git-", ".err");
