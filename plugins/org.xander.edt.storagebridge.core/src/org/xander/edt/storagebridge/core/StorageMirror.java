@@ -86,46 +86,133 @@ public final class StorageMirror {
                 files = walk.filter(p -> Files.isRegularFile(p, LinkOption.NOFOLLOW_LINKS))
                     .sorted().toList();
             }
-            if (!files.isEmpty()) {
-                var paths = new StringBuilder();
-                for (Path f : files) paths.append(f.toAbsolutePath()).append('\n');
-                List<String> shas = hash(projectDir, paths);
-                if (shas.size() != files.size()) {
-                    throw new IOException("git hash-object вернул неполный список");
-                }
-                var info = new ByteArrayOutputStream();
-                for (int i = 0; i < files.size(); i++) {
-                    String rel = src.relativize(files.get(i)).toString().replace('\\', '/');
-                    info.writeBytes(("100644 " + shas.get(i) + "\t" + prefix + "src/" + rel)
-                        .getBytes(StandardCharsets.UTF_8));
-                    info.write(0);
-                }
-                GitCli.run(projectDir, env, info.toByteArray(),
-                    "update-index", "-z", "--index-info");
-            }
-            String tree = new String(GitCli.run(projectDir, env, null, "write-tree"),
-                StandardCharsets.UTF_8).strip();
-            String message = "Хранилище: ревизия " + revision + "\n\n"
-                + TRAILER + " " + revision + "\n";
-            var args = new ArrayList<String>(List.of("commit-tree", tree));
-            if (expectedOld != null) {
-                args.add("-p");
-                args.add(expectedOld);
-            }
-            String commit = new String(GitCli.run(projectDir,
-                Map.of("GIT_AUTHOR_NAME", "EDT StorageBridge",
-                    "GIT_AUTHOR_EMAIL", "storagebridge@localhost",
-                    "GIT_COMMITTER_NAME", "EDT StorageBridge",
-                    "GIT_COMMITTER_EMAIL", "storagebridge@localhost"),
-                message.getBytes(StandardCharsets.UTF_8),
-                args.toArray(String[]::new)), StandardCharsets.UTF_8).strip();
-            GitCli.run(projectDir, Map.of(), null, "update-ref",
-                "-m", "storagebridge mirror " + revision, REF, commit,
-                expectedOld == null ? ZERO : expectedOld);
-            return commit;
+            addFiles(projectDir, env, src, files, prefix);
+            return commit(projectDir, env, revision, expectedOld);
         } finally {
             Files.deleteIfExists(index);
         }
+    }
+
+    /**
+     * Write the next mirror commit on top of previousMirror: every top-level
+     * object present in convertedRoot/src replaces the same object in the
+     * mirror completely (all its files), all other objects stay as they are.
+     * The converted directory of a selective receive contains complete
+     * objects (with forms/templates) and the complete configuration root.
+     */
+    public static String writeObjects(Path projectDir, Path convertedRoot,
+            String previousMirror, long revision)
+            throws IOException, InterruptedException {
+        if (previousMirror == null) throw new IOException("Зеркало ещё не создано");
+        Path src = convertedRoot.resolve("src");
+        if (!Files.isDirectory(src, LinkOption.NOFOLLOW_LINKS)) {
+            throw new IOException("В преобразованном каталоге нет src/");
+        }
+        List<Path> files;
+        try (Stream<Path> walk = Files.walk(src)) {
+            files = walk.filter(p -> Files.isRegularFile(p, LinkOption.NOFOLLOW_LINKS))
+                .sorted().toList();
+        }
+        var ownerPaths = new java.util.LinkedHashSet<String>();
+        for (Path f : files) {
+            String rel = "src/" + src.relativize(f).toString().replace('\\', '/');
+            String owner = EdtPathObjectMapper.topObject(Path.of(rel));
+            if (owner == null) {
+                throw new IOException("Файл преобразования не относится к объекту: " + rel);
+            }
+            if ("Configuration/Configuration".equals(owner)) {
+                ownerPaths.add("src/Configuration");
+            } else {
+                ownerPaths.add("src/" + owner);
+                ownerPaths.add("src/" + owner + ".mdo");
+            }
+        }
+        String prefix = GitCli.text(projectDir, "rev-parse", "--show-prefix");
+        Path index = Files.createTempFile("edt-storage-mirror-", ".index");
+        Files.delete(index);
+        var env = Map.of("GIT_INDEX_FILE", index.toString());
+        try {
+            GitCli.run(projectDir, env, null, "read-tree", previousMirror);
+            if (!ownerPaths.isEmpty()) {
+                var rm = new ArrayList<String>(List.of("rm", "--cached", "-r", "-q",
+                    "--ignore-unmatch", "--"));
+                rm.addAll(ownerPaths);
+                GitCli.run(projectDir, env, null, rm.toArray(String[]::new));
+            }
+            addFiles(projectDir, env, src, files, prefix);
+            return commit(projectDir, env, revision, previousMirror);
+        } finally {
+            Files.deleteIfExists(index);
+        }
+    }
+
+    private static void addFiles(Path projectDir, Map<String, String> env, Path src,
+            List<Path> files, String prefix) throws IOException, InterruptedException {
+        if (files.isEmpty()) return;
+        var paths = new StringBuilder();
+        for (Path f : files) paths.append(f.toAbsolutePath()).append('\n');
+        List<String> shas = hash(projectDir, paths);
+        if (shas.size() != files.size()) {
+            throw new IOException("git hash-object вернул неполный список");
+        }
+        var info = new ByteArrayOutputStream();
+        for (int i = 0; i < files.size(); i++) {
+            String rel = src.relativize(files.get(i)).toString().replace('\\', '/');
+            info.writeBytes(("100644 " + shas.get(i) + "\t" + prefix + "src/" + rel)
+                .getBytes(StandardCharsets.UTF_8));
+            info.write(0);
+        }
+        GitCli.run(projectDir, env, info.toByteArray(), "update-index", "-z", "--index-info");
+    }
+
+    private static String commit(Path projectDir, Map<String, String> env, long revision,
+            String expectedOld) throws IOException, InterruptedException {
+        String tree = new String(GitCli.run(projectDir, env, null, "write-tree"),
+            StandardCharsets.UTF_8).strip();
+        String message = "Хранилище: ревизия " + revision + "\n\n"
+            + TRAILER + " " + revision + "\n";
+        var args = new ArrayList<String>(List.of("commit-tree", tree));
+        if (expectedOld != null) {
+            args.add("-p");
+            args.add(expectedOld);
+        }
+        String commit = new String(GitCli.run(projectDir, IDENTITY,
+            message.getBytes(StandardCharsets.UTF_8), args.toArray(String[]::new)),
+            StandardCharsets.UTF_8).strip();
+        GitCli.run(projectDir, Map.of(), null, "update-ref",
+            "-m", "storagebridge mirror " + revision, REF, commit,
+            expectedOld == null ? ZERO : expectedOld);
+        return commit;
+    }
+
+    private static final Map<String, String> IDENTITY = Map.of(
+        "GIT_AUTHOR_NAME", "EDT StorageBridge",
+        "GIT_AUTHOR_EMAIL", "storagebridge@localhost",
+        "GIT_COMMITTER_NAME", "EDT StorageBridge",
+        "GIT_COMMITTER_EMAIL", "storagebridge@localhost");
+
+    /**
+     * Base of a branch: the mirror commit whose storage state the branch
+     * has completely received. Common ancestor of three-way receive.
+     */
+    public static String baseRef(String branch) {
+        if (branch == null || branch.isBlank()) throw new IllegalArgumentException("branch");
+        return "refs/storagebridge/base/" + branch;
+    }
+
+    public static String base(Path projectDir, String branch)
+            throws IOException, InterruptedException {
+        var r = GitCli.exec(projectDir, Map.of(), null,
+            "rev-parse", "-q", "--verify", baseRef(branch) + "^{commit}");
+        if (r.exit() != 0) return null;
+        String sha = new String(r.output(), StandardCharsets.UTF_8).strip();
+        return sha.isEmpty() ? null : sha;
+    }
+
+    public static void setBase(Path projectDir, String branch, String commit)
+            throws IOException, InterruptedException {
+        GitCli.run(projectDir, Map.of(), null, "update-ref",
+            "-m", "storagebridge base", baseRef(branch), commit);
     }
 
     private static List<String> hash(Path projectDir, StringBuilder paths)

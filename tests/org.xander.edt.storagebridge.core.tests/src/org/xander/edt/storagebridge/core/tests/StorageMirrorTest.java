@@ -77,6 +77,52 @@ public class StorageMirrorTest {
     }
 
     @Test
+    public void receivedObjectsReplaceWholeObjectsOthersStay() throws Exception {
+        Path repo = Files.createTempDirectory("sb-mirror");
+        git(repo, "init", "-q");
+        write(repo, "Proj/DT-INF/PROJECT.PMF", "pmf");
+        write(repo, "Proj/src/Configuration/Configuration.mdo", "cfg1");
+        write(repo, "Proj/src/Documents/Doc1/Doc1.mdo", "doc1");
+        write(repo, "Proj/src/Documents/Doc1/Forms/Old/Form.form", "old form");
+        write(repo, "Proj/src/Catalogs/Cat1/Cat1.mdo", "cat1");
+        git(repo, "add", "-A");
+        GitCli.run(repo, Map.of(), null, "-c", "user.name=t", "-c", "user.email=t@t",
+            "-c", "commit.gpgsign=false", "commit", "-q", "-m", "work");
+        String head = git(repo, "rev-parse", "HEAD");
+        Path proj = repo.resolve("Proj");
+        Path full = Files.createTempDirectory("sb-mirror-conv");
+        write(full, "src/Configuration/Configuration.mdo", "cfg1");
+        write(full, "src/Documents/Doc1/Doc1.mdo", "doc1");
+        write(full, "src/Documents/Doc1/Forms/Old/Form.form", "old form");
+        write(full, "src/Catalogs/Cat1/Cat1.mdo", "cat1");
+        String n1 = StorageMirror.writeFullSource(proj, full, head, 100, null);
+        StorageMirror.setBase(proj, "master", n1);
+        assertEquals(n1, StorageMirror.base(proj, "master"));
+
+        // Revision 101: Doc1 lost its form and got a new one; root changed.
+        Path delta = Files.createTempDirectory("sb-mirror-conv");
+        write(delta, "src/Configuration/Configuration.mdo", "cfg2");
+        write(delta, "src/Documents/Doc1/Doc1.mdo", "doc1 v2");
+        write(delta, "src/Documents/Doc1/Forms/New/Form.form", "new form");
+        String n2 = StorageMirror.writeObjects(proj, delta, n1, 101);
+
+        assertEquals(101, StorageMirror.revision(proj, n2));
+        assertEquals(n1, git(repo, "rev-parse", n2 + "^"));
+        var files = StorageMirror.diff(proj, n1, n2);
+        var paths = files.stream().map(d -> d.status() + " " + d.path()).sorted().toList();
+        assertEquals(java.util.List.of(
+            "A src/Documents/Doc1/Forms/New/Form.form",
+            "D src/Documents/Doc1/Forms/Old/Form.form",
+            "M src/Configuration/Configuration.mdo",
+            "M src/Documents/Doc1/Doc1.mdo"), paths);
+        assertEquals("cat1", git(repo, "show", n2 + ":Proj/src/Catalogs/Cat1/Cat1.mdo"));
+        assertEquals("pmf", git(repo, "show", n2 + ":Proj/DT-INF/PROJECT.PMF"));
+        assertEquals(n1, StorageMirror.base(proj, "master"));
+        assertEquals(head, git(repo, "rev-parse", "HEAD"));
+        assertEquals("", git(repo, "status", "--porcelain"));
+    }
+
+    @Test
     public void updateIsAtomicAgainstExpectedOld() throws Exception {
         Path repo = Files.createTempDirectory("sb-mirror");
         git(repo, "init", "-q");

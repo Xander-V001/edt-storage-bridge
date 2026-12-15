@@ -263,7 +263,10 @@ public final class ReceiveChangesCoordinator {
             new AtomicReference<>();
         Path conversionRoot = null;
         boolean editorOwnsStaging = false;
-        final boolean automatic = mode == ReceiveMode.AUTOMATIC;
+        // Mirror mode: every receive is the automatic three-way receive (a
+        // conflict opens the native comparison editor instead).
+        final boolean automatic = mode == ReceiveMode.AUTOMATIC || settings.mirrorSync();
+        final AtomicReference<String> receivedMirror = new AtomicReference<>();
         AtomicReference<String> phase = new AtomicReference<>("Проверка настроек");
         AtomicBoolean updateAttempted = new AtomicBoolean(false);
         // Native exit=0 is not yet a verified post-update base inventory.
@@ -1287,8 +1290,57 @@ public final class ReceiveChangesCoordinator {
                 final org.xander.edt.storagebridge.edt.IncomingNativeAutomaticMerge.Result
                     mergeResult;
                 try {
+                    if (settings.mirrorSync()) {
+                        // Mirror mode: three-way merge with the storage mirror
+                        // instead of the two-way accept-all merge.
+                        phase.set("Трёхстороннее объединение через зеркало хранилища");
+                        MirrorReceive.Merge mirrorMerge;
+                        try {
+                            mirrorMerge = MirrorReceive.merge(project, branch, converted,
+                                effectiveFull, revisionForReview.get(),
+                                ReceiveRevisionStore.reviewed(project, settings.address(),
+                                    intermediaryIdentity, branch),
+                                jobProgress);
+                        } catch (MirrorReceive.Conflict conflict) {
+                            String text = "Изменения хранилища (версия "
+                                + revisionForReview.get() + ") и ваши правки затрагивают "
+                                + "одно и то же место. Проект не изменён.\n\n"
+                                + "Открыто сравнение EDT (проект / хранилище / база). "
+                                + "Разрешите конфликт и нажмите «Объединить», затем снова "
+                                + "выполните «Получить изменения»: плагин довольёт остальное, "
+                                + "закоммитит результат и запомнит версию.";
+                            BridgeActivator.getDefault().getLog().warn(
+                                "Mirror receive conflict: nodes=" + conflict.nodes);
+                            if (unattended) {
+                                BridgeMcpOperations.failed(operation, "CONFLICT",
+                                    "Конфликт при получении версии " + revisionForReview.get()
+                                    + ": изменено одно и то же место в проекте и в хранилище. "
+                                    + "Проект не изменён. Требуется решение пользователя в "
+                                    + "сравнении EDT.", false);
+                            }
+                            if (!shell.isDisposed()) shell.getDisplay().asyncExec(() -> {
+                                if (shell.isDisposed()) return;
+                                try {
+                                    EdtPublicServiceBridge.openEditor(conflict.descriptor);
+                                } catch (Exception ex) {
+                                    BridgeActivator.getDefault().getLog().warn(
+                                        "Mirror conflict editor failed: "
+                                        + ex.getClass().getSimpleName());
+                                }
+                                org.eclipse.jface.dialogs.MessageDialog.openWarning(shell,
+                                    "Конфликт при получении из хранилища", text);
+                            });
+                            return;
+                        }
+                        receivedMirror.set(mirrorMerge.mirrorCommit());
+                        mergeResult = new org.xander.edt.storagebridge.edt
+                            .IncomingNativeAutomaticMerge.Result(
+                                mirrorMerge.result().changedFiles(),
+                                mirrorMerge.result().merged());
+                    } else {
                     mergeResult = EdtPublicServiceBridge.mergeIncomingAutomatically(
                         nativeDescriptor, jobProgress);
+                    }
                 } catch (org.xander.edt.storagebridge.edt
                         .IncomingNativeAutomaticMerge.UncertainMergeException ex) {
                     // EDT may still be reading XML and changing the project.
@@ -1334,16 +1386,25 @@ public final class ReceiveChangesCoordinator {
                     + mergeResult.merged() + "; reviewedRevision=" + finalHead
                     + "; acknowledgedPending=" + receivedCount
                     + "; full=" + effectiveFull);
+                // Mirror mode only: commit the received files, move the base.
+                String mirrorNote = receivedMirror.get() == null ? null
+                    : MirrorReceive.finish(project, branch, receivedMirror.get(), finalHead);
                 if (unattended) BridgeMcpOperations.completed(operation, "RECEIVE",
                     "EDT применила входящие отличия. Ревизия: " + finalHead
                     + ", обработано PENDING: " + receivedCount
-                    + ", native differences: " + mergeResult.differences());
+                    + ", native differences: " + mergeResult.differences()
+                    + (mirrorNote == null ? "" : ". Через зеркало: " + mirrorNote));
                 informationOnUi(shell, "Изменения получены автоматически",
-                    "EDT применила все отличия из хранилища без "
-                    + "открытия редактора сравнения.\n"
+                    (mirrorNote == null
+                        ? "EDT применила все отличия из хранилища без "
+                            + "открытия редактора сравнения.\n"
+                        : "Трёхстороннее объединение через зеркало: изменения хранилища "
+                            + "влиты, ваши непомещённые правки сохранены.\n")
                     + "Обработанная версия хранилища: " + finalHead + ".\n"
                     + "Ожидавших изменений обработано: " + receivedCount
-                    + ".\nПри необходимости создайте новый коммит Git.");
+                    + (mirrorNote == null
+                        ? ".\nПри необходимости создайте новый коммит Git."
+                        : ".\n" + mirrorNote));
                 return;
             }
 

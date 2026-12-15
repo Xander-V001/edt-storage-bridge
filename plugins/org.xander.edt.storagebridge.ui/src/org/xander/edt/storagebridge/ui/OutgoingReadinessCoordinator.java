@@ -145,6 +145,14 @@ public final class OutgoingReadinessCoordinator {
                                 + "не изменяются.");
                             if (!review) return;
                         }
+                        // Mirror mode (off by default): scope = mirror..HEAD
+                        // instead of the full dump and EDT comparison.
+                        // Manual Configurator handoff keeps the old route.
+                        if (settings.mirrorSync() && !settings.manualOutgoing()) {
+                            MirrorPublishCoordinator.start(shell, project, settings,
+                                git, latest, operation);
+                            return;
+                        }
                         if (operation == null) {
                             OutgoingReadOnlyComparisonCoordinator.review(
                                 shell, project, settings, git, latest);

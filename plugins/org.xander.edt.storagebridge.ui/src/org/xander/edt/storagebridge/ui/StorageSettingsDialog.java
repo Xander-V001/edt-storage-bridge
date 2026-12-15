@@ -43,6 +43,7 @@ public final class StorageSettingsDialog extends TitleAreaDialog {
     private Text infobasePassword;
     private Text platformExecutable;
     private Button manualOutgoing;
+    private Button mirrorSync;
     private Text outgoingCommentSuffix;
     private StorageProjectSettings.Snapshot saved;
     private Label observedRevisionLabel;
@@ -228,6 +229,23 @@ public final class StorageSettingsDialog extends TitleAreaDialog {
         GridData outgoingHintData = new GridData(SWT.FILL, SWT.TOP, true, false);
         outgoingHintData.widthHint = 700;
         outgoingHint.setLayoutData(outgoingHintData);
+
+        mirrorSync = new Button(outgoing, SWT.CHECK);
+        mirrorSync.setText("Синхронизация через зеркало хранилища в Git");
+        mirrorSync.setSelection(saved != null && saved.mirrorSync());
+        mirrorSync.setToolTipText(
+            "Получение — трёхстороннее: изменения хранилища вливаются в проект, "
+            + "ваши непомещённые правки сохраняются, при правке одного места с двух "
+            + "сторон показывается конфликт. Плагин сам коммитит полученное. "
+            + "Помещение — объекты, которыми проект отличается от зеркала. "
+            + "Перед включением создайте зеркало командой «Зеркало хранилища».");
+        Label mirrorHint = new Label(outgoing, SWT.WRAP);
+        mirrorHint.setText("Если флажок снят, получение и помещение работают как раньше; "
+            + "зеркало не используется. Ручное помещение через Конфигуратор "
+            + "всегда работает по-старому.");
+        GridData mirrorHintData = new GridData(SWT.FILL, SWT.TOP, true, false);
+        mirrorHintData.widthHint = 700;
+        mirrorHint.setLayoutData(mirrorHintData);
 
         new Label(outgoing, SWT.NONE).setText(
             "Дополнительный комментарий при помещении в хранилище:");
@@ -706,6 +724,7 @@ public final class StorageSettingsDialog extends TitleAreaDialog {
                 infobaseAddress.getText(), platformExecutable.getText(),
                 infobaseUsername.getText(), infobasePassword.getText(),
                 manualOutgoing.getSelection(), outgoingCommentSuffix.getText());
+            StorageProjectSettings.saveMirrorSync(project, mirrorSync.getSelection());
             setErrorMessage(null);
             return true;
         } catch (IllegalArgumentException ex) {

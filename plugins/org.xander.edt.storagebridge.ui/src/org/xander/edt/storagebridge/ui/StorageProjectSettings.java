@@ -37,6 +37,7 @@ public final class StorageProjectSettings {
     private static final String INFOBASE_PASSWORD = "infobasePassword";
     private static final String MANUAL_OUTGOING = "manualOutgoing";
     private static final String OUTGOING_COMMENT_SUFFIX = "outgoingCommentSuffix";
+    private static final String MIRROR_SYNC = "mirrorSync";
 
     /** Matches documented 1C Designer launch switches /F and /S. */
     public enum InfobaseType { FILE, SERVER }
@@ -61,6 +62,7 @@ public final class StorageProjectSettings {
         private final long appliedVersion;
         private final boolean manualOutgoing;
         private final String outgoingCommentSuffix;
+        private boolean mirrorSync;
 
         private Snapshot(String address, String username, String password,
                 InfobaseType infobaseType, String infobaseAddress,
@@ -93,6 +95,12 @@ public final class StorageProjectSettings {
         public long appliedVersion() { return appliedVersion; }
         public boolean manualOutgoing() { return manualOutgoing; }
         public String outgoingCommentSuffix() { return outgoingCommentSuffix; }
+        /**
+         * Optional mode, off by default: receive and publish through the
+         * storage mirror in Git (three-way receive, publish scope =
+         * mirror..HEAD). When off, the mirror is not used at all.
+         */
+        public boolean mirrorSync() { return mirrorSync; }
 
         @Override
         public String toString() {
@@ -103,7 +111,7 @@ public final class StorageProjectSettings {
     public static Snapshot load(IProject project) throws StorageException {
         Preferences preferences = preferences(project);
         ISecurePreferences secretNode = secureNode(project);
-        return new Snapshot(
+        Snapshot snapshot = new Snapshot(
             preferences.get(ADDRESS, ""),
             preferences.get(USER, ""),
             secretNode.get(PASSWORD, ""),
@@ -116,6 +124,16 @@ public final class StorageProjectSettings {
             preferences.getLong(LAST_APPLIED, UNKNOWN_VERSION),
             preferences.getBoolean(MANUAL_OUTGOING, false),
             preferences.get(OUTGOING_COMMENT_SUFFIX, ""));
+        snapshot.mirrorSync = preferences.getBoolean(MIRROR_SYNC, false);
+        return snapshot;
+    }
+
+    /** Separate setter: the existing save(...) overloads keep their contract. */
+    public static void saveMirrorSync(IProject project, boolean enabled)
+            throws BackingStoreException {
+        Preferences preferences = preferences(project);
+        preferences.putBoolean(MIRROR_SYNC, enabled);
+        preferences.flush();
     }
 
     /** Preserve the saved mode for existing callers that do not edit it. */

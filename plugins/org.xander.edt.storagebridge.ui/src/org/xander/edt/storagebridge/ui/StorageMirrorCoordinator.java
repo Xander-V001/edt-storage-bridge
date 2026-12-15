@@ -135,6 +135,9 @@ final class StorageMirrorCoordinator {
                     String old = StorageMirror.head(projectDir);
                     String mirror = StorageMirror.writeFullSource(projectDir, converted,
                         git.head(), latest, old);
+                    // The branch has received exactly this repository revision
+                    // (checked above): the mirror is its base for three-way receive.
+                    StorageMirror.setBase(projectDir, git.branch(), mirror);
 
                     var differences = StorageMirror.diff(projectDir, mirror, git.head());
                     var owners = StorageMirror.byOwner(differences);
