@@ -155,9 +155,21 @@ final class StorageMirrorCoordinator {
                             .append(e.getValue().size()).append('\n');
                     }
                     text.append("\nПолный список: ").append(report);
+                    final long revision = latest;
                     display.asyncExec(() -> {
-                        if (!shell.isDisposed()) MessageDialog.openInformation(shell, TITLE,
-                            text.toString());
+                        if (shell.isDisposed()) return;
+                        if (owners.isEmpty()) {
+                            MessageDialog.openInformation(shell, TITLE, text.toString());
+                            return;
+                        }
+                        text.append("\n\nНУЛЕВОЙ ОТСЧЁТ. Если у вас нет непомещённых правок "
+                            + "(проект совпадает с хранилищем), можно привести файлы src "
+                            + "проекта к зеркалу и закоммитить. Перечисленные отличия тогда "
+                            + "исчезнут.\nЕсли непомещённые правки ЕСТЬ, ответьте «Нет»: "
+                            + "они будут потеряны.\n\nПривести файлы проекта к зеркалу?");
+                        if (MessageDialog.openQuestion(shell, TITLE, text.toString())) {
+                            alignProjectToMirror(shell, project, git, mirror, revision);
+                        }
                     });
                     return Status.OK_STATUS;
                 } catch (InterruptedException ex) {
@@ -180,6 +192,68 @@ final class StorageMirrorCoordinator {
                     deleteTree(conversionRoot);
                     try { lease.close(); } catch (Exception ignored) { }
                 }
+            }
+        };
+        job.setUser(true);
+        job.schedule();
+    }
+
+    /**
+     * Zero point: make the project's src/ byte-identical to the mirror and
+     * commit it. Only on explicit confirmation that there are no unpublished
+     * changes; Git must still be exactly at the checked HEAD.
+     */
+    private static void alignProjectToMirror(Shell shell, IProject project,
+            GitReceiveGuard.Baseline git, String mirror, long revision) {
+        Display display = shell.getDisplay();
+        Job job = new Job("1С: Нулевой отсчёт зеркала — " + project.getName()) {
+            @Override
+            protected IStatus run(IProgressMonitor monitor) {
+                try {
+                    Path projectDir = Path.of(project.getLocation().toOSString());
+                    GitReceiveGuard.requireUnchanged(project, git);
+                    org.xander.edt.storagebridge.core.GitCli.run(projectDir,
+                        java.util.Map.of(), null, "restore", "--source=" + mirror,
+                        "--staged", "--worktree", "--", "src");
+                    project.refreshLocal(org.eclipse.core.resources.IResource.DEPTH_INFINITE,
+                        monitor);
+                    String message = "// Нулевой отсчёт зеркала хранилища: ревизия " + revision + "\n"
+                        + "// Файлы src проекта приведены к записи EDT зеркала refs/storagebridge/mirror ("
+                        + mirror.substring(0, 8) + ")\n"
+                        + "// Причина: часть файлов была записана прежними версиями EDT; содержимое "
+                        + "объектов совпадает с хранилищем, отличается только запись файлов\n"
+                        + "// Выполнено командой «Зеркало хранилища» после подтверждения пользователя, "
+                        + "что непомещённых правок нет\n";
+                    Path file = Files.createTempFile("edt-storage-zero-", ".txt");
+                    try {
+                        Files.writeString(file, message, StandardCharsets.UTF_8);
+                        org.xander.edt.storagebridge.core.GitCli.run(projectDir,
+                            java.util.Map.of(), null, "-c", "i18n.commitEncoding=UTF-8",
+                            "commit", "--no-verify", "-F", file.toString(), "--", "src");
+                    } finally {
+                        Files.deleteIfExists(file);
+                    }
+                    String head = org.xander.edt.storagebridge.core.GitCli.text(projectDir,
+                        "rev-parse", "HEAD");
+                    int left = StorageMirror.diff(projectDir, mirror, head).size();
+                    BridgeActivator.getDefault().getLog().info("Storage mirror zero point: commit="
+                        + head + "; remainingDifferences=" + left);
+                    display.asyncExec(() -> {
+                        if (!shell.isDisposed()) MessageDialog.openInformation(shell, TITLE,
+                            "Нулевой отсчёт выполнен: коммит " + head.substring(0, 8)
+                            + ".\nОсталось отличий от зеркала: " + left + ".");
+                    });
+                } catch (Exception ex) {
+                    String message = ex.getMessage() == null
+                        ? ex.getClass().getSimpleName() : ex.getMessage();
+                    BridgeActivator.getDefault().getLog().warn(
+                        "Storage mirror zero point failed: " + message);
+                    display.asyncExec(() -> {
+                        if (!shell.isDisposed()) MessageDialog.openWarning(shell, TITLE,
+                            "Нулевой отсчёт не выполнен.\n" + message);
+                    });
+                }
+                return Status.OK_STATUS;
             }
         };
         job.setUser(true);
