@@ -158,6 +158,28 @@ public final class EdtSelectiveReviewService {
      * empty directory (the caller owns cleanup after native editor closure).
      * No project edits or Git commands are performed here.
      */
+    /**
+     * 1C 8.5 writes DCS appearance pictures in the xcf/readable form, which
+     * the EDT model reads as xsi:nil. Every native XML that EDT imports for a
+     * comparison (incoming receive AND the outgoing review of the
+     * intermediary) is normalized here, otherwise incoming merges erase the
+     * pictures and outgoing reviews report the project's intact pictures as
+     * local changes. Not fatal: on failure the native XML is imported as is.
+     */
+    static void normalizeDcsPictures(Path xml) {
+        var log = org.eclipse.core.runtime.Platform.getLog(EdtSelectiveReviewService.class);
+        try {
+            var result = org.xander.edt.storagebridge.platform.DcsPictureNormalizer.normalize(xml);
+            if (result.values() > 0) {
+                log.info("DCS pictures normalized for EDT import: files="
+                    + result.files() + "; values=" + result.values());
+            }
+        } catch (IOException failure) {
+            log.warn("DCS pictures were not normalized; continuing with native XML: "
+                + failure.getClass().getSimpleName());
+        }
+    }
+
     public CompareMergeProcessDescriptor prepare(IProject project,
             Path platformXml, Path convertedEdtDestination,
             List<String> explicitlySelectedObjects, boolean initialFullReview,
@@ -208,6 +230,7 @@ public final class EdtSelectiveReviewService {
         // that silently changes the contents of the platform patch.
         // If EDT rejects the native selective source, stop with diagnostics.
         // Full comparison is a separate explicit command, not a hidden retry.
+        normalizeDcsPictures(xml);
         status = importer.work(project, xml, target, monitor);
         if (monitor.isCanceled()) {
             throw new java.io.InterruptedIOException("EDT XML import cancelled");

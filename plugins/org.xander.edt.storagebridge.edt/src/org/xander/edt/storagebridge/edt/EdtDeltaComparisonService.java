@@ -143,6 +143,7 @@ public final class EdtDeltaComparisonService {
         } catch (Exception ex) {
             throw new IOException("Cannot resolve XML importer for this EDT project", ex);
         }
+        EdtSelectiveReviewService.normalizeDcsPictures(xml);
         IStatus status = importer.work(project, xml, output, monitor);
         if (status == null || !status.isOK() || monitor.isCanceled()) {
             throw new IllegalStateException("EDT external XML conversion failed or cancelled");

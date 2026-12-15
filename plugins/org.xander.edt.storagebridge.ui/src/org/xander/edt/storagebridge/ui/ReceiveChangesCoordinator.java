@@ -56,7 +56,6 @@ import org.xander.edt.storagebridge.platform.RepositoryLatestRevisionReader;
 import org.xander.edt.storagebridge.platform.SelectiveDumpRequest;
 import org.xander.edt.storagebridge.platform.SelectiveDumpRunner;
 import org.xander.edt.storagebridge.platform.RemoteReceiveScopePlanner;
-import org.xander.edt.storagebridge.platform.DcsPictureNormalizer;
 import org.xander.edt.storagebridge.platform.ReferenceDependencyPlanner;
 
 /**
@@ -1226,24 +1225,6 @@ public final class ReceiveChangesCoordinator {
             // Incoming source already used the complete-owner -listFile
             // transport. Retrying identical XML would not repair it.
             GitReceiveGuard.requireUnchanged(project, git);
-            // 1C 8.5 writes DCS appearance pictures in the xcf/readable form,
-            // which the EDT model reads as xsi:nil; the merge would then
-            // erase the pictures. Rewrite exactly that shape into the
-            // v8ui:Picture form EDT reads. Not fatal: on failure the import
-            // proceeds with the native XML as before.
-            if (stagedExport.get() != null) try {
-                var pictures = DcsPictureNormalizer.normalize(
-                    stagedExport.get().xmlDirectory());
-                if (pictures.values() > 0) {
-                    BridgeActivator.getDefault().getLog().info(
-                        "DCS pictures normalized for EDT import: files="
-                        + pictures.files() + "; values=" + pictures.values());
-                }
-            } catch (IOException failure) {
-                BridgeActivator.getDefault().getLog().warn(
-                    "DCS pictures were not normalized; continuing with native "
-                    + "XML: " + failure.getClass().getSimpleName());
-            }
 
             phase.set("Конвертация объектов и подготовка сравнения EDT");
             var nativeDescriptor = progress(jobProgress, 25, monitor -> {
