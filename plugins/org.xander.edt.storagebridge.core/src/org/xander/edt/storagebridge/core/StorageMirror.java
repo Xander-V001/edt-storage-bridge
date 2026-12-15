@@ -1,0 +1,164 @@
+package org.xander.edt.storagebridge.core;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
+
+/**
+ * Mirror of the configuration repository kept in the project's own Git
+ * repository under a hidden ref ({@value #REF}): not a branch, never checked
+ * out, invisible in EDT branch lists. Each mirror commit holds the EDT
+ * project sources exactly as they are in the configuration repository at one
+ * revision. Only the plugin writes it; the working tree, the index and the
+ * user's branches are never touched (a separate temporary index is used).
+ *
+ * The mirror is the common ancestor for three-way receive and the reference
+ * for "what is not yet in the repository" (mirror..HEAD).
+ */
+public final class StorageMirror {
+
+    public static final String REF = "refs/storagebridge/mirror";
+    private static final String TRAILER = "StorageBridge-Mirror-Revision:";
+    private static final Pattern REVISION = Pattern.compile(
+        "(?m)^" + Pattern.quote(TRAILER) + "\\s*(\\d+)\\s*$");
+    private static final String ZERO = "0000000000000000000000000000000000000000";
+
+    /** A changed file, path relative to the EDT project directory (src/...). */
+    public record Difference(String status, String path) {}
+
+    private StorageMirror() {}
+
+    /** Current mirror commit, or null when the mirror does not exist yet. */
+    public static String head(Path projectDir) throws IOException, InterruptedException {
+        var r = GitCli.exec(projectDir, Map.of(), null,
+            "rev-parse", "-q", "--verify", REF + "^{commit}");
+        if (r.exit() != 0) return null;
+        String sha = new String(r.output(), StandardCharsets.UTF_8).strip();
+        return sha.isEmpty() ? null : sha;
+    }
+
+    /** Repository revision recorded in a mirror commit, or -1. */
+    public static long revision(Path projectDir, String commit)
+            throws IOException, InterruptedException {
+        if (commit == null) return -1;
+        Matcher m = REVISION.matcher(GitCli.text(projectDir,
+            "-c", "i18n.logOutputEncoding=UTF-8", "log", "-1", "--format=%B", commit));
+        return m.find() ? Long.parseLong(m.group(1)) : -1;
+    }
+
+    /**
+     * Write a mirror commit whose project src/ is exactly convertedRoot/src.
+     * Everything outside the project's src/ is taken from baseTreeish
+     * (project settings, other projects), so the commit is a complete
+     * project that EDT can read as a comparison source.
+     *
+     * @param expectedOld mirror commit expected now (null = must not exist);
+     *                    the ref is updated atomically against it
+     * @return the new mirror commit
+     */
+    public static String writeFullSource(Path projectDir, Path convertedRoot,
+            String baseTreeish, long revision, String expectedOld)
+            throws IOException, InterruptedException {
+        Path src = convertedRoot.resolve("src");
+        if (!Files.isDirectory(src, LinkOption.NOFOLLOW_LINKS)) {
+            throw new IOException("В преобразованном каталоге нет src/");
+        }
+        String prefix = GitCli.text(projectDir, "rev-parse", "--show-prefix");
+        Path index = Files.createTempFile("edt-storage-mirror-", ".index");
+        Files.delete(index);
+        var env = Map.of("GIT_INDEX_FILE", index.toString());
+        try {
+            GitCli.run(projectDir, env, null, "read-tree", baseTreeish);
+            GitCli.run(projectDir, env, null, "rm", "--cached", "-r", "-q",
+                "--ignore-unmatch", "--", "src");
+            List<Path> files;
+            try (Stream<Path> walk = Files.walk(src)) {
+                files = walk.filter(p -> Files.isRegularFile(p, LinkOption.NOFOLLOW_LINKS))
+                    .sorted().toList();
+            }
+            if (!files.isEmpty()) {
+                var paths = new StringBuilder();
+                for (Path f : files) paths.append(f.toAbsolutePath()).append('\n');
+                List<String> shas = hash(projectDir, paths);
+                if (shas.size() != files.size()) {
+                    throw new IOException("git hash-object вернул неполный список");
+                }
+                var info = new ByteArrayOutputStream();
+                for (int i = 0; i < files.size(); i++) {
+                    String rel = src.relativize(files.get(i)).toString().replace('\\', '/');
+                    info.writeBytes(("100644 " + shas.get(i) + "\t" + prefix + "src/" + rel)
+                        .getBytes(StandardCharsets.UTF_8));
+                    info.write(0);
+                }
+                GitCli.run(projectDir, env, info.toByteArray(),
+                    "update-index", "-z", "--index-info");
+            }
+            String tree = new String(GitCli.run(projectDir, env, null, "write-tree"),
+                StandardCharsets.UTF_8).strip();
+            String message = "Хранилище: ревизия " + revision + "\n\n"
+                + TRAILER + " " + revision + "\n";
+            var args = new ArrayList<String>(List.of("commit-tree", tree));
+            if (expectedOld != null) {
+                args.add("-p");
+                args.add(expectedOld);
+            }
+            String commit = new String(GitCli.run(projectDir,
+                Map.of("GIT_AUTHOR_NAME", "EDT StorageBridge",
+                    "GIT_AUTHOR_EMAIL", "storagebridge@localhost",
+                    "GIT_COMMITTER_NAME", "EDT StorageBridge",
+                    "GIT_COMMITTER_EMAIL", "storagebridge@localhost"),
+                message.getBytes(StandardCharsets.UTF_8),
+                args.toArray(String[]::new)), StandardCharsets.UTF_8).strip();
+            GitCli.run(projectDir, Map.of(), null, "update-ref",
+                "-m", "storagebridge mirror " + revision, REF, commit,
+                expectedOld == null ? ZERO : expectedOld);
+            return commit;
+        } finally {
+            Files.deleteIfExists(index);
+        }
+    }
+
+    private static List<String> hash(Path projectDir, StringBuilder paths)
+            throws IOException, InterruptedException {
+        String out = new String(GitCli.run(projectDir, Map.of(),
+            paths.toString().getBytes(StandardCharsets.UTF_8),
+            "hash-object", "-w", "--no-filters", "--stdin-paths"),
+            StandardCharsets.UTF_8);
+        return out.lines().map(String::strip).filter(s -> !s.isEmpty()).toList();
+    }
+
+    /** Files of the project's src/ that differ between two commits. */
+    public static List<Difference> diff(Path projectDir, String from, String to)
+            throws IOException, InterruptedException {
+        List<String> records = GitCli.nul(GitCli.run(projectDir, Map.of(), null,
+            "diff", "--name-status", "-z", "--no-renames", "--relative",
+            from, to, "--", "src"));
+        if (records.size() % 2 != 0) throw new IOException("Некорректный вывод git diff");
+        var result = new ArrayList<Difference>();
+        for (int i = 0; i < records.size(); i += 2) {
+            result.add(new Difference(records.get(i), records.get(i + 1)));
+        }
+        return result;
+    }
+
+    /** Group differences by EDT top-level owner (Documents/Больничный, ...). */
+    public static Map<String, List<Difference>> byOwner(List<Difference> differences) {
+        var owners = new LinkedHashMap<String, List<Difference>>();
+        for (var d : differences) {
+            String owner = EdtPathObjectMapper.topObject(Path.of(d.path()));
+            owners.computeIfAbsent(owner == null ? "(не определён) " + d.path() : owner,
+                k -> new ArrayList<>()).add(d);
+        }
+        return owners;
+    }
+}
