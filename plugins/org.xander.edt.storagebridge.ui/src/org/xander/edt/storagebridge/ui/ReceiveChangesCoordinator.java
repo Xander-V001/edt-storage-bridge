@@ -1334,22 +1334,16 @@ public final class ReceiveChangesCoordinator {
                     + mergeResult.merged() + "; reviewedRevision=" + finalHead
                     + "; acknowledgedPending=" + receivedCount
                     + "; full=" + effectiveFull);
-                // Optional Git-scoped outgoing mode only (null when off).
-                String receiveCommitNote = GitScopedOutgoing.commitReceive(
-                    project, settings, finalHead);
                 if (unattended) BridgeMcpOperations.completed(operation, "RECEIVE",
                     "EDT применила входящие отличия. Ревизия: " + finalHead
                     + ", обработано PENDING: " + receivedCount
-                    + ", native differences: " + mergeResult.differences()
-                    + (receiveCommitNote == null ? "" : ". " + receiveCommitNote));
+                    + ", native differences: " + mergeResult.differences());
                 informationOnUi(shell, "Изменения получены автоматически",
                     "EDT применила все отличия из хранилища без "
                     + "открытия редактора сравнения.\n"
                     + "Обработанная версия хранилища: " + finalHead + ".\n"
                     + "Ожидавших изменений обработано: " + receivedCount
-                    + (receiveCommitNote == null
-                        ? ".\nПри необходимости создайте новый коммит Git."
-                        : ".\n" + receiveCommitNote));
+                    + ".\nПри необходимости создайте новый коммит Git.");
                 return;
             }
 
@@ -1787,14 +1781,6 @@ public final class ReceiveChangesCoordinator {
                                                     + "; complete=" + keepReview.complete());
                                         }
 
-                                        // Optional Git-scoped outgoing mode only:
-                                        // commit the confirmed receive with marker.
-                                        String receiveCommitNote = null;
-                                        if (mergeConfirmed && confirmedRevision > 0) {
-                                            finishStage.set("коммит получения");
-                                            receiveCommitNote = GitScopedOutgoing.commitReceive(
-                                                project, settings, confirmedRevision);
-                                        }
                                         finishStage.set("чтение оставшихся изменений");
                                         Set<String> remainingPending =
                                             ReceivePendingStore.get(
@@ -1841,9 +1827,6 @@ public final class ReceiveChangesCoordinator {
                                         }
                                         if (reason != null && confirmedRevision < 1) {
                                             report.append("\n").append(reason);
-                                        }
-                                        if (receiveCommitNote != null) {
-                                            report.append("\n").append(receiveCommitNote);
                                         }
                                         // The temporary native event listing is
                                         // no longer shown: its node settings now

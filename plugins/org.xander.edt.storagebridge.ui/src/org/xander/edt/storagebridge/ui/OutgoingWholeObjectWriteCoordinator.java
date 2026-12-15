@@ -109,15 +109,8 @@ public final class OutgoingWholeObjectWriteCoordinator {
                 try {
                     // Fetch the text attached to the verified Git HEAD
                     // before any native repository mutation can begin.
-                    String headMessage = GitReceiveGuard.requireHeadCommitMessage(
-                        project, reviewedGit);
-                    // Optional Git-scoped mode: the version comment collects
-                    // the messages of all own commits being published.
-                    var gitScope = settings.gitScopedOutgoing()
-                        ? GitScopedOutgoing.prepared(project, reviewedGit.head()) : null;
                     String commitComment = OutgoingDesignerCommands.withAdditionalComment(
-                        gitScope != null && !gitScope.comment().isBlank()
-                            ? gitScope.comment() : headMessage,
+                        GitReceiveGuard.requireHeadCommitMessage(project, reviewedGit),
                         settings.outgoingCommentSuffix());
                     if (monitor.isCanceled()) return Status.CANCEL_STATUS;
                     String source = settings.infobaseType().name() + ":"
@@ -238,34 +231,10 @@ public final class OutgoingWholeObjectWriteCoordinator {
                     // successful COMMIT; future invocations are independent.
                     phase = "FINISH";
                     journal.completedAfterNativeCommit();
-                    // Optional Git-scoped mode only: remember the published
-                    // Git HEAD so the next scope starts after it. Not fatal:
-                    // the native Commit already succeeded.
-                    String gitScopeNote = "";
-                    if (settings.gitScopedOutgoing()) {
-                        try {
-                            long published = head(connection, monitor);
-                            OutgoingPublishedGitStore.recordVerifiedPublication(
-                                project, settings.address(), source, branch,
-                                reviewedGit.head(), published);
-                            BridgeActivator.getDefault().getLog().info(
-                                "Git-scoped outgoing: publication recorded; head="
-                                + reviewedGit.head() + "; revision=" + published);
-                        } catch (Exception markFailure) {
-                            BridgeActivator.getDefault().getLog().warn(
-                                "Git-scoped outgoing: publication mark not recorded: "
-                                + markFailure.getClass().getSimpleName());
-                            gitScopeNote = "\nВНИМАНИЕ: отметка помещения в Git не записана. "
-                                + "Следующее помещение по Git-коммитам повторно включит "
-                                + "эти объекты. Подробности в журнале EDT.";
-                        }
-                    }
-                    final String publishNote = gitScopeNote;
                     if (operation != null) BridgeMcpOperations.completed(operation, phase,
                         "Штатный Designer COMMIT завершился с кодом 0. Объектов: "
                         + plan.classicOwners().size()
-                        + ". Независимая проверка содержимого хранилища не выполнялась."
-                        + publishNote);
+                        + ". Независимая проверка содержимого хранилища не выполнялась.");
                     else if (!display.isDisposed()) display.asyncExec(() -> {
                         if (!shell.isDisposed()) MessageDialog.openInformation(
                             shell, "Помещение завершено",
@@ -274,7 +243,7 @@ public final class OutgoingWholeObjectWriteCoordinator {
                             + plan.classicOwners().size()
                             + ".\nДля получения новой версии хранилища "
                             + "выполните обновление проекта отдельно."
-                            + "\nДиагностика: " + root + publishNote);
+                            + "\nДиагностика: " + root);
                     });
                     return Status.OK_STATUS;
                 } catch (InterruptedException ex) {

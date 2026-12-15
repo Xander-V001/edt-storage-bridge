@@ -43,7 +43,6 @@ public final class StorageSettingsDialog extends TitleAreaDialog {
     private Text infobasePassword;
     private Text platformExecutable;
     private Button manualOutgoing;
-    private Button gitScopedOutgoing;
     private Text outgoingCommentSuffix;
     private StorageProjectSettings.Snapshot saved;
     private Label observedRevisionLabel;
@@ -229,21 +228,6 @@ public final class StorageSettingsDialog extends TitleAreaDialog {
         GridData outgoingHintData = new GridData(SWT.FILL, SWT.TOP, true, false);
         outgoingHintData.widthHint = 700;
         outgoingHint.setLayoutData(outgoingHintData);
-
-        gitScopedOutgoing = new Button(outgoing, SWT.CHECK);
-        gitScopedOutgoing.setText("Определять состав помещения по Git-коммитам");
-        gitScopedOutgoing.setSelection(saved != null && saved.gitScopedOutgoing());
-        gitScopedOutgoing.setToolTipText(
-            "Помещаются объекты, изменённые в ваших коммитах после последнего "
-            + "помещения. Коммиты получения из хранилища исключаются: при этом "
-            + "режиме их делает сам плагин с пометкой StorageBridge-Receive. "
-            + "Полная выгрузка и сравнение в EDT перед помещением не выполняются.");
-        Label gitScopedHint = new Label(outgoing, SWT.WRAP);
-        gitScopedHint.setText("Если флажок снят, состав помещения определяется "
-            + "прежним сравнением базы-посредника с проектом в EDT.");
-        GridData gitScopedHintData = new GridData(SWT.FILL, SWT.TOP, true, false);
-        gitScopedHintData.widthHint = 700;
-        gitScopedHint.setLayoutData(gitScopedHintData);
 
         new Label(outgoing, SWT.NONE).setText(
             "Дополнительный комментарий при помещении в хранилище:");
@@ -722,8 +706,6 @@ public final class StorageSettingsDialog extends TitleAreaDialog {
                 infobaseAddress.getText(), platformExecutable.getText(),
                 infobaseUsername.getText(), infobasePassword.getText(),
                 manualOutgoing.getSelection(), outgoingCommentSuffix.getText());
-            StorageProjectSettings.saveGitScopedOutgoing(project,
-                gitScopedOutgoing.getSelection());
             setErrorMessage(null);
             return true;
         } catch (IllegalArgumentException ex) {
