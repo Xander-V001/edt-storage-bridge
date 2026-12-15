@@ -79,7 +79,7 @@ public final class StorageMirror {
         var env = Map.of("GIT_INDEX_FILE", index.toString());
         try {
             GitCli.run(projectDir, env, null, "read-tree", baseTreeish);
-            GitCli.run(projectDir, env, null, "rm", "--cached", "-r", "-q",
+            GitCli.run(projectDir, env, null, "rm", "--cached", "-r", "-q", "-f",
                 "--ignore-unmatch", "--", "src");
             List<Path> files;
             try (Stream<Path> walk = Files.walk(src)) {
@@ -120,12 +120,7 @@ public final class StorageMirror {
             if (owner == null) {
                 throw new IOException("Файл преобразования не относится к объекту: " + rel);
             }
-            if ("Configuration/Configuration".equals(owner)) {
-                ownerPaths.add("src/Configuration");
-            } else {
-                ownerPaths.add("src/" + owner);
-                ownerPaths.add("src/" + owner + ".mdo");
-            }
+            ownerPaths.addAll(objectPaths(owner));
         }
         String prefix = GitCli.text(projectDir, "rev-parse", "--show-prefix");
         Path index = Files.createTempFile("edt-storage-mirror-", ".index");
@@ -134,12 +129,54 @@ public final class StorageMirror {
         try {
             GitCli.run(projectDir, env, null, "read-tree", previousMirror);
             if (!ownerPaths.isEmpty()) {
-                var rm = new ArrayList<String>(List.of("rm", "--cached", "-r", "-q",
+                var rm = new ArrayList<String>(List.of("rm", "--cached", "-r", "-q", "-f",
                     "--ignore-unmatch", "--"));
                 rm.addAll(ownerPaths);
                 GitCli.run(projectDir, env, null, rm.toArray(String[]::new));
             }
             addFiles(projectDir, env, src, files, prefix);
+            return commit(projectDir, env, revision, previousMirror);
+        } finally {
+            Files.deleteIfExists(index);
+        }
+    }
+
+    /** src paths of a top-level object, as used for whole-object replacement. */
+    public static List<String> objectPaths(String owner) {
+        if ("Configuration/Configuration".equals(owner)) return List.of("src/Configuration");
+        return List.of("src/" + owner, "src/" + owner + ".mdo");
+    }
+
+    /**
+     * Next mirror commit after a successful publication: the published
+     * objects are taken exactly from the published Git commit (their files
+     * are what was exported to the repository), all other objects stay.
+     */
+    public static String writeFromCommit(Path projectDir, String previousMirror,
+            String sourceCommit, java.util.Collection<String> owners, long revision)
+            throws IOException, InterruptedException {
+        if (previousMirror == null) throw new IOException("Зеркало ещё не создано");
+        var paths = new java.util.LinkedHashSet<String>();
+        for (String owner : owners) paths.addAll(objectPaths(owner));
+        Path index = Files.createTempFile("edt-storage-mirror-", ".index");
+        Files.delete(index);
+        var env = Map.of("GIT_INDEX_FILE", index.toString());
+        try {
+            GitCli.run(projectDir, env, null, "read-tree", previousMirror);
+            if (!paths.isEmpty()) {
+                var rm = new ArrayList<String>(List.of("rm", "--cached", "-r", "-q", "-f",
+                    "--ignore-unmatch", "--"));
+                rm.addAll(paths);
+                GitCli.run(projectDir, env, null, rm.toArray(String[]::new));
+                var ls = new ArrayList<String>(List.of("ls-tree", "-r", "-z",
+                    "--full-name", sourceCommit, "--"));
+                ls.addAll(paths);
+                byte[] entries = GitCli.run(projectDir, Map.of(), null,
+                    ls.toArray(String[]::new));
+                if (entries.length > 0) {
+                    GitCli.run(projectDir, env, entries, "update-index", "-z", "--index-info");
+                }
+            }
             return commit(projectDir, env, revision, previousMirror);
         } finally {
             Files.deleteIfExists(index);

@@ -29,6 +29,39 @@ final class MirrorPublishCoordinator {
 
     private MirrorPublishCoordinator() {}
 
+    /**
+     * After a successful Commit in mirror mode: if nobody else committed in
+     * between (new revision = published revision + 1) and the branch base is
+     * the mirror, write the published objects from the published Git commit
+     * as the next mirror commit and move the base. Then receiving this very
+     * revision changes nothing and is never mistaken for a double change.
+     * Otherwise the next receive brings it the usual way.
+     */
+    static String recordPublished(IProject project, GitReceiveGuard.Baseline git,
+            OutgoingMetadataObjectPlan plan, long publishedFrom, long newRevision)
+            throws IOException, InterruptedException {
+        Path dir = Path.of(project.getLocation().toOSString());
+        String mirror = StorageMirror.head(dir);
+        String base = StorageMirror.base(dir, git.branch());
+        if (mirror == null || !mirror.equals(base)
+                || StorageMirror.revision(dir, mirror) != publishedFrom) {
+            return "Зеркало не продвинуто (не совпадает с базой ветки): "
+                + "следующее получение принесёт помещённую версию.";
+        }
+        if (newRevision != publishedFrom + 1) {
+            return "Между версиями " + publishedFrom + " и " + newRevision
+                + " в хранилище есть чужие изменения: зеркало обновит следующее получение.";
+        }
+        var owners = new LinkedHashSet<String>(plan.owners().keySet());
+        if (plan.changesTopLevelMembership()) owners.add("Configuration/Configuration");
+        String next = StorageMirror.writeFromCommit(dir, mirror, git.head(), owners,
+            newRevision);
+        StorageMirror.setBase(dir, git.branch(), next);
+        BridgeActivator.getDefault().getLog().info("Mirror publish recorded: revision="
+            + newRevision + "; mirror=" + next + "; owners=" + owners.size());
+        return "Зеркало и база ветки продвинуты до версии " + newRevision + ".";
+    }
+
     static void start(Shell shell, IProject project, StorageProjectSettings.Snapshot settings,
             GitReceiveGuard.Baseline git, long latest, BridgeMcpOperations.Operation operation) {
         if (operation != null) BridgeMcpOperations.stage(operation, "MIRROR_SCOPE");

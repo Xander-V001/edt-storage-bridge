@@ -231,10 +231,29 @@ public final class OutgoingWholeObjectWriteCoordinator {
                     // successful COMMIT; future invocations are independent.
                     phase = "FINISH";
                     journal.completedAfterNativeCommit();
+                    // Mirror mode only: record the published objects in the
+                    // storage mirror. Not fatal: Commit already succeeded.
+                    String mirrorNote = "";
+                    if (settings.mirrorSync()) {
+                        try {
+                            mirrorNote = "\n" + MirrorPublishCoordinator.recordPublished(
+                                project, reviewedGit, sourcePlan, reviewedRevision,
+                                head(connection, monitor));
+                        } catch (Exception mirrorFailure) {
+                            BridgeActivator.getDefault().getLog().warn(
+                                "Mirror publish record failed: "
+                                + mirrorFailure.getClass().getSimpleName() + ": "
+                                + mirrorFailure.getMessage());
+                            mirrorNote = "\nЗеркало не обновлено: следующее получение "
+                                + "принесёт помещённую версию.";
+                        }
+                    }
+                    final String publishNote = mirrorNote;
                     if (operation != null) BridgeMcpOperations.completed(operation, phase,
                         "Штатный Designer COMMIT завершился с кодом 0. Объектов: "
                         + plan.classicOwners().size()
-                        + ". Независимая проверка содержимого хранилища не выполнялась.");
+                        + ". Независимая проверка содержимого хранилища не выполнялась."
+                        + publishNote);
                     else if (!display.isDisposed()) display.asyncExec(() -> {
                         if (!shell.isDisposed()) MessageDialog.openInformation(
                             shell, "Помещение завершено",
@@ -243,7 +262,7 @@ public final class OutgoingWholeObjectWriteCoordinator {
                             + plan.classicOwners().size()
                             + ".\nДля получения новой версии хранилища "
                             + "выполните обновление проекта отдельно."
-                            + "\nДиагностика: " + root);
+                            + "\nДиагностика: " + root + publishNote);
                     });
                     return Status.OK_STATUS;
                 } catch (InterruptedException ex) {

@@ -123,6 +123,43 @@ public class StorageMirrorTest {
     }
 
     @Test
+    public void publishedObjectsComeFromThePublishedCommit() throws Exception {
+        Path repo = Files.createTempDirectory("sb-mirror");
+        git(repo, "init", "-q");
+        write(repo, "Proj/src/Documents/Doc1/Doc1.mdo", "doc1");
+        write(repo, "Proj/src/Catalogs/Cat1/Cat1.mdo", "cat1");
+        git(repo, "add", "-A");
+        GitCli.run(repo, Map.of(), null, "-c", "user.name=t", "-c", "user.email=t@t",
+            "-c", "commit.gpgsign=false", "commit", "-q", "-m", "base");
+        Path proj = repo.resolve("Proj");
+        Path conv = Files.createTempDirectory("sb-mirror-conv");
+        write(conv, "src/Documents/Doc1/Doc1.mdo", "doc1");
+        write(conv, "src/Catalogs/Cat1/Cat1.mdo", "cat1");
+        String n1 = StorageMirror.writeFullSource(proj,
+            conv, git(repo, "rev-parse", "HEAD"), 200, null);
+        // Local work: Doc1 changed (published), Cat1 changed (not published).
+        write(repo, "Proj/src/Documents/Doc1/Doc1.mdo", "doc1 mine");
+        write(repo, "Proj/src/Documents/Doc1/ObjectModule.bsl", "new module");
+        write(repo, "Proj/src/Catalogs/Cat1/Cat1.mdo", "cat1 mine");
+        git(repo, "add", "-A");
+        GitCli.run(repo, Map.of(), null, "-c", "user.name=t", "-c", "user.email=t@t",
+            "-c", "commit.gpgsign=false", "commit", "-q", "-m", "work");
+        String head = git(repo, "rev-parse", "HEAD");
+
+        String n2 = StorageMirror.writeFromCommit(proj, n1, head,
+            java.util.List.of("Documents/Doc1"), 201);
+
+        assertEquals(201, StorageMirror.revision(proj, n2));
+        assertEquals("doc1 mine", git(repo, "show", n2 + ":Proj/src/Documents/Doc1/Doc1.mdo"));
+        assertEquals("new module",
+            git(repo, "show", n2 + ":Proj/src/Documents/Doc1/ObjectModule.bsl"));
+        assertEquals("cat1", git(repo, "show", n2 + ":Proj/src/Catalogs/Cat1/Cat1.mdo"));
+        var left = StorageMirror.diff(proj, n2, head);
+        assertEquals(1, left.size());
+        assertEquals("src/Catalogs/Cat1/Cat1.mdo", left.get(0).path());
+    }
+
+    @Test
     public void updateIsAtomicAgainstExpectedOld() throws Exception {
         Path repo = Files.createTempDirectory("sb-mirror");
         git(repo, "init", "-q");

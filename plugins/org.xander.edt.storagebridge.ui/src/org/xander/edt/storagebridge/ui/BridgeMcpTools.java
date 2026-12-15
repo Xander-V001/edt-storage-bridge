@@ -51,7 +51,13 @@ final class BridgeMcpTools {
                 true, true),
             tool("get_operation_status", "Результат операции",
                 "Получить текущее состояние и окончательный результат асинхронной операции получения или помещения по operationId.",
-                false, false)
+                false, false),
+            tool("create_storage_mirror", "Создать зеркало хранилища",
+                "Полная выгрузка базы-посредника (она должна совпадать с обработанной версией хранилища), преобразование в файлы EDT, запись скрытой ссылки Git refs/storagebridge/mirror и базы текущей ветки; в результате - объекты, которыми HEAD отличается от хранилища. Хранилище и посредник не меняются. alignProject=true дополнительно приводит src проекта к зеркалу и коммитит (только если непомещённых правок нет). Возвращает operationId.",
+                true, true),
+            tool("set_sync_mode", "Режим синхронизации через зеркало",
+                "Включить (mirrorSync=true) или выключить режим «Синхронизация через зеркало хранилища в Git» для проекта. Тот же флажок, что в настройках хранилища проекта.",
+                true, true)
         );
     }
 
@@ -68,8 +74,17 @@ final class BridgeMcpTools {
                 properties.put("limit", Map.of("type", "integer", "minimum", 1,
                     "maximum", 200));
             }
+            if (name.equals("create_storage_mirror")) {
+                properties.put("alignProject", Map.of("type", "boolean", "description",
+                    "Нулевой отсчёт: привести src проекта к зеркалу и закоммитить. "
+                    + "Только если непомещённых правок нет. По умолчанию false."));
+            }
+            if (name.equals("set_sync_mode")) {
+                properties.put("mirrorSync", Map.of("type", "boolean"));
+            }
             schema.put("properties", properties);
-            schema.put("required", List.of("project"));
+            schema.put("required", name.equals("set_sync_mode")
+                ? List.of("project", "mirrorSync") : List.of("project"));
         } else if (name.equals("get_operation_status")) {
             schema.put("properties", Map.of("operationId",
                 Map.of("type", "string", "description",
@@ -101,6 +116,9 @@ final class BridgeMcpTools {
             case "publish_changes" -> startUnattended(project(args), "publish");
             case "get_operation_status" -> BridgeMcpOperations.status(
                 (String) args.get("operationId"));
+            case "create_storage_mirror" -> startMirror(project(args),
+                Boolean.TRUE.equals(args.get("alignProject")));
+            case "set_sync_mode" -> setSyncMode(project(args), args.get("mirrorSync"));
             default -> throw new IllegalArgumentException("Неизвестный MCP-инструмент.");
         };
     }
@@ -172,6 +190,20 @@ final class BridgeMcpTools {
         result.put("observedRevision", observed > 0 ? observed : null);
         result.put("reviewedRevision", reviewed > 0 ? reviewed : null);
         result.put("pendingCount", pendingCount >= 0 ? pendingCount : null);
+        result.put("mirrorSync", settings.mirrorSync());
+        try {
+            java.nio.file.Path dir = java.nio.file.Path.of(project.getLocation().toOSString());
+            String mirror = org.xander.edt.storagebridge.core.StorageMirror.head(dir);
+            String base = gitBranch.isBlank() ? null
+                : org.xander.edt.storagebridge.core.StorageMirror.base(dir, gitBranch);
+            result.put("mirrorRevision", mirror == null ? null
+                : org.xander.edt.storagebridge.core.StorageMirror.revision(dir, mirror));
+            result.put("baseRevision", base == null ? null
+                : org.xander.edt.storagebridge.core.StorageMirror.revision(dir, base));
+            result.put("baseIsMirror", mirror != null && mirror.equals(base));
+        } catch (Exception ex) {
+            result.put("mirrorRevision", null);
+        }
         result.put("canRequestPublish", true);
         result.put("publishNote", "Помещение выполняется автоматически, только после проверки Git, версии хранилища и штатного состава изменений.");
         return result;
@@ -236,6 +268,32 @@ final class BridgeMcpTools {
         } finally {
             LIVE_REVISION_LIMIT.release();
         }
+    }
+
+    private static Object setSyncMode(IProject project, Object raw) throws Exception {
+        if (!(raw instanceof Boolean enabled)) {
+            throw new IllegalArgumentException("mirrorSync должен быть true или false.");
+        }
+        configured(project);
+        StorageProjectSettings.saveMirrorSync(project, enabled);
+        return Map.of("project", project.getName(), "mirrorSync",
+            StorageProjectSettings.load(project).mirrorSync());
+    }
+
+    private static Object startMirror(IProject project, boolean alignProject)
+            throws Exception {
+        StorageProjectSettings.Snapshot settings = configured(project);
+        BridgeMcpOperations.Operation operation =
+            BridgeMcpOperations.begin(project, "mirror");
+        Display display = PlatformUI.getWorkbench().getDisplay();
+        if (display == null || display.isDisposed()) {
+            BridgeMcpOperations.failed(operation, "START",
+                "EDT не запущена или её рабочая область недоступна.", false);
+            return operation.snapshot();
+        }
+        StorageMirrorCoordinator.startFromMcp(display, project, settings, operation,
+            alignProject);
+        return operation.snapshot();
     }
 
     private static Object startUnattended(IProject project, String action)
