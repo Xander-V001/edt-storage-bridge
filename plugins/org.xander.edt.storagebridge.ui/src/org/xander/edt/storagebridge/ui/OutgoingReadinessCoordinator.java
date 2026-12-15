@@ -145,6 +145,16 @@ public final class OutgoingReadinessCoordinator {
                                 + "не изменяются.");
                             if (!review) return;
                         }
+                        // Optional mode (off by default): the scope comes
+                        // from the developer's own Git commits instead of
+                        // the full intermediary comparison. Automatic
+                        // publication only; manual Configurator handoff
+                        // keeps its comparison editor.
+                        if (settings.gitScopedOutgoing() && !settings.manualOutgoing()) {
+                            GitScopedOutgoingCoordinator.start(shell, project,
+                                settings, git, latest, operation);
+                            return;
+                        }
                         if (operation == null) {
                             OutgoingReadOnlyComparisonCoordinator.review(
                                 shell, project, settings, git, latest);
