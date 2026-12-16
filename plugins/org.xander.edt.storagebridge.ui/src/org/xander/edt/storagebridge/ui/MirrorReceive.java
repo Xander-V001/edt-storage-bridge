@@ -46,7 +46,32 @@ final class MirrorReceive {
         }
     }
 
+    /** A mirror-mode problem whose text is shown to the user as is. */
+    static final class Problem extends IOException {
+        private static final long serialVersionUID = 1L;
+        Problem(String message) { super(message); }
+    }
+
     private MirrorReceive() {}
+
+    /**
+     * The mirror route is used only when the mirror and the base of the
+     * current branch exist. Until then receive and publish keep the classic
+     * route even with the mode switched on (otherwise the first receive that
+     * the mirror creation needs would be impossible).
+     */
+    static boolean ready(IProject project) {
+        try {
+            Path dir = Path.of(project.getLocation().toOSString());
+            return StorageMirror.head(dir) != null
+                && StorageMirror.base(dir, GitReceiveGuard.currentBranch(project)) != null;
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+            return false;
+        } catch (Exception ex) {
+            return false;
+        }
+    }
 
     static Merge merge(IProject project, String branch, Path converted, boolean full,
             long revision, long reviewedBefore, IProgressMonitor monitor)
@@ -55,12 +80,12 @@ final class MirrorReceive {
         String mirror = StorageMirror.head(dir);
         String base = StorageMirror.base(dir, branch);
         if (mirror == null || base == null) {
-            throw new IOException("Режим синхронизации через зеркало: зеркало для ветки "
+            throw new Problem("Режим синхронизации через зеркало: зеркало для ветки "
                 + branch + " не создано. Выполните команду «Зеркало хранилища: создать "
                 + "и сверить с проектом» или снимите флажок режима.");
         }
         if (revision < 1) {
-            throw new IOException("Номер версии хранилища не подтверждён; "
+            throw new Problem("Номер версии хранилища не подтверждён; "
                 + "получение через зеркало невозможно.");
         }
         long mirrorRevision = StorageMirror.revision(dir, mirror);
@@ -68,13 +93,13 @@ final class MirrorReceive {
         if (mirrorRevision == revision) {
             next = mirror; // repeated receive of the same revision (e.g. after a conflict)
         } else if (mirrorRevision > revision) {
-            throw new IOException("Зеркало (ревизия " + mirrorRevision
+            throw new Problem("Зеркало (ревизия " + mirrorRevision
                 + ") новее получаемой версии " + revision + ".");
         } else if (full) {
             next = StorageMirror.writeFullSource(dir, converted, mirror, revision, mirror);
         } else {
             if (mirrorRevision != reviewedBefore) {
-                throw new IOException("Зеркало соответствует ревизии " + mirrorRevision
+                throw new Problem("Зеркало соответствует ревизии " + mirrorRevision
                     + ", а проект обработал ревизию " + reviewedBefore + " (получение "
                     + "выполнялось без режима зеркала). Пересоздайте зеркало командой "
                     + "«Зеркало хранилища» и повторите получение.");

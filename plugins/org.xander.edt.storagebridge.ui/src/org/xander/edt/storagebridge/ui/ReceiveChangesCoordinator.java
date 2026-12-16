@@ -265,7 +265,10 @@ public final class ReceiveChangesCoordinator {
         boolean editorOwnsStaging = false;
         // Mirror mode: every receive is the automatic three-way receive (a
         // conflict opens the native comparison editor instead).
-        final boolean automatic = mode == ReceiveMode.AUTOMATIC || settings.mirrorSync();
+        // Only with an existing mirror and branch base; until the mirror is
+        // created the classic route (and its editor) is used unchanged.
+        final boolean mirrorRoute = settings.mirrorSync() && MirrorReceive.ready(project);
+        final boolean automatic = mode == ReceiveMode.AUTOMATIC || mirrorRoute;
         final AtomicReference<String> receivedMirror = new AtomicReference<>();
         AtomicReference<String> phase = new AtomicReference<>("Проверка настроек");
         AtomicBoolean updateAttempted = new AtomicBoolean(false);
@@ -1290,7 +1293,7 @@ public final class ReceiveChangesCoordinator {
                 final org.xander.edt.storagebridge.edt.IncomingNativeAutomaticMerge.Result
                     mergeResult;
                 try {
-                    if (settings.mirrorSync()) {
+                    if (mirrorRoute) {
                         // Mirror mode: three-way merge with the storage mirror
                         // instead of the two-way accept-all merge.
                         phase.set("Трёхстороннее объединение через зеркало хранилища");
@@ -2403,6 +2406,9 @@ public final class ReceiveChangesCoordinator {
                 + String.join(", ", types.types())
                 + ". Конвертация остановлена до импорта. "
                 + "Ожидающие изменения сохранены.";
+        }
+        if (failure instanceof MirrorReceive.Problem && failure.getMessage() != null) {
+            return failure.getMessage();
         }
         if (failure instanceof IOException) {
             String reason = failure.getMessage();

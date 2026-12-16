@@ -148,7 +148,8 @@ public final class OutgoingReadinessCoordinator {
                         // Mirror mode (off by default): scope = mirror..HEAD
                         // instead of the full dump and EDT comparison.
                         // Manual Configurator handoff keeps the old route.
-                        if (settings.mirrorSync() && !settings.manualOutgoing()) {
+                        if (settings.mirrorSync() && !settings.manualOutgoing()
+                                && MirrorReceive.ready(project)) {
                             MirrorPublishCoordinator.start(shell, project, settings,
                                 git, latest, operation);
                             return;
