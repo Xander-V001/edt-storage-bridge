@@ -26,7 +26,7 @@ import org.osgi.service.prefs.BackingStoreException;
 
 /** Separate MCP tab inside the existing project settings dialog. */
 final class BridgeMcpPanel extends Composite {
-    private static final int DESCRIPTION_WIDTH = 680;
+    private static final int DESCRIPTION_WIDTH = 470;
 
     private Text portText;
     private Text tokenText;
@@ -68,7 +68,7 @@ final class BridgeMcpPanel extends Composite {
         new Label(settings, SWT.NONE).setText("Токен (необязательно):");
         tokenText = new Text(settings, SWT.BORDER | SWT.PASSWORD);
         GridData tokenData = new GridData(SWT.FILL, SWT.CENTER, true, false);
-        tokenData.widthHint = 325;
+        tokenData.widthHint = 200;
         tokenText.setLayoutData(tokenData);
         Button toggle = new Button(settings, SWT.PUSH);
         toggle.setText("Показать");
@@ -145,13 +145,17 @@ final class BridgeMcpPanel extends Composite {
             + "check_repository_revision — версия хранилища 1С\n"
             + "receive_changes — автоматическое получение\n"
             + "publish_changes — автоматическое помещение\n"
-            + "get_operation_status — состояние операции");
+            + "get_operation_status — состояние операции\n"
+            + "create_storage_mirror — создать зеркало хранилища\n"
+            + "set_sync_mode — режим синхронизации через зеркало");
         list.setLayoutData(new GridData(SWT.LEFT, SWT.TOP, false, false));
         Label warning = new Label(tools, SWT.WRAP);
         warning.setText("MCP-команды выполняются без диалогов EDT. "
-            + "Получение принимает вариант хранилища и может заменить "
-            + "локальные отличия. Помещение через Lock/Load/Commit "
-            + "остаётся экспериментальным. Ручной режим EDT не меняется.");
+            + "Получение в обычном режиме принимает вариант хранилища и может "
+            + "заменить локальные отличия; в режиме зеркала — трёхстороннее: "
+            + "ваши непомещённые правки сохраняются, при правке одного места "
+            + "с двух сторон возвращается CONFLICT. Помещение — Lock/Load/Commit "
+            + "целых объектов. Ручной режим EDT не меняется.");
         GridData warningData = new GridData(SWT.FILL, SWT.TOP, true, false);
         warningData.widthHint = DESCRIPTION_WIDTH;
         warning.setLayoutData(warningData);

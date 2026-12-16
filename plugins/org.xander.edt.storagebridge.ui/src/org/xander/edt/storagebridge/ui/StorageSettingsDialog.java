@@ -70,7 +70,8 @@ public final class StorageSettingsDialog extends TitleAreaDialog {
     protected Control createDialogArea(Composite parent) {
         Composite root = (Composite) super.createDialogArea(parent);
         setTitle("Работа с хранилищем");
-        setMessage("Настройки проекта «" + project.getName() + "». Пароль хранится в Secure Storage EDT.");
+        setMessage("Проект «" + project.getName() + "». EDT Storage Bridge "
+            + pluginVersion() + ". Пароль хранится в Secure Storage EDT.");
         try {
             saved = StorageProjectSettings.load(project);
         } catch (StorageException | RuntimeException ex) {
@@ -196,7 +197,7 @@ public final class StorageSettingsDialog extends TitleAreaDialog {
             + "Другие базы, подключённые к проекту EDT, не используются. "
             + "Сохранение полей не запускает Конфигуратор.");
         GridData hintData = new GridData(SWT.FILL, SWT.TOP, true, false);
-        hintData.widthHint = 700;
+        hintData.widthHint = 470;
         hint.setLayoutData(hintData);
 
         Label security = new Label(platform, SWT.WRAP);
@@ -205,7 +206,7 @@ public final class StorageSettingsDialog extends TitleAreaDialog {
             + "через параметры процесса и могут быть видны администраторам "
             + "компьютера. Учитывайте это при настройке доступа.");
         GridData securityData = new GridData(SWT.FILL, SWT.TOP, true, false);
-        securityData.widthHint = 700;
+        securityData.widthHint = 470;
         security.setLayoutData(securityData);
 
         Group outgoing = new Group(connectionContent, SWT.NONE);
@@ -227,7 +228,7 @@ public final class StorageSettingsDialog extends TitleAreaDialog {
             + "автоматический путь. При установленном флажке запись выполняешь "
             + "сам в Конфигураторе; плагин только готовит файл сравнения.");
         GridData outgoingHintData = new GridData(SWT.FILL, SWT.TOP, true, false);
-        outgoingHintData.widthHint = 700;
+        outgoingHintData.widthHint = 470;
         outgoingHint.setLayoutData(outgoingHintData);
 
         mirrorSync = new Button(outgoing, SWT.CHECK);
@@ -244,14 +245,14 @@ public final class StorageSettingsDialog extends TitleAreaDialog {
             + "зеркало не используется. Ручное помещение через Конфигуратор "
             + "всегда работает по-старому.");
         GridData mirrorHintData = new GridData(SWT.FILL, SWT.TOP, true, false);
-        mirrorHintData.widthHint = 700;
+        mirrorHintData.widthHint = 470;
         mirrorHint.setLayoutData(mirrorHintData);
 
         new Label(outgoing, SWT.NONE).setText(
             "Дополнительный комментарий при помещении в хранилище:");
         outgoingCommentSuffix = new Text(outgoing, SWT.BORDER | SWT.SINGLE);
         GridData suffixLayout = new GridData(SWT.FILL, SWT.CENTER, true, false);
-        suffixLayout.widthHint = 560;
+        suffixLayout.widthHint = 360;
         outgoingCommentSuffix.setLayoutData(suffixLayout);
         outgoingCommentSuffix.setText(saved == null
             ? "" : saved.outgoingCommentSuffix());
@@ -351,8 +352,23 @@ public final class StorageSettingsDialog extends TitleAreaDialog {
             + "Другие базы EDT не используются.");
         GridData noteData = new GridData(SWT.FILL, SWT.TOP, true, false);
         noteData.horizontalSpan = 2;
-        noteData.widthHint = 560;
+        noteData.widthHint = 470;
         note.setLayoutData(noteData);
+
+        Group plugin = new Group(mainContent, SWT.NONE);
+        plugin.setText("Плагин");
+        plugin.setLayout(new GridLayout(2, false));
+        GridData pluginData = new GridData(SWT.FILL, SWT.TOP, true, false);
+        pluginData.horizontalSpan = 2;
+        plugin.setLayoutData(pluginData);
+        new Label(plugin, SWT.NONE).setText("EDT Storage Bridge " + pluginVersion());
+        Button checkUpdates = new Button(plugin, SWT.PUSH);
+        checkUpdates.setText("Проверить обновления");
+        checkUpdates.setToolTipText("Штатная проверка обновлений EDT (p2): найдёт "
+            + "новую версию плагина на сайте обновлений и предложит установить. "
+            + "После установки EDT нужно перезапустить.");
+        checkUpdates.setLayoutData(new GridData(SWT.RIGHT, SWT.CENTER, true, false));
+        checkUpdates.addListener(SWT.Selection, event -> checkForUpdates());
 
         TabItem mcpTab = new TabItem(tabs, SWT.NONE);
         mcpTab.setText("MCP");
@@ -737,22 +753,46 @@ public final class StorageSettingsDialog extends TitleAreaDialog {
         return false;
     }
 
+    private static String pluginVersion() {
+        try {
+            return BridgeActivator.getDefault().getBundle().getVersion().toString();
+        } catch (RuntimeException ex) {
+            return "(версия неизвестна)";
+        }
+    }
+
+    /** The standard Eclipse/EDT p2 "Check for Updates" command. */
+    private void checkForUpdates() {
+        String command = "org.eclipse.equinox.p2.ui.sdk.update";
+        try {
+            var handlers = org.eclipse.ui.PlatformUI.getWorkbench()
+                .getService(org.eclipse.ui.handlers.IHandlerService.class);
+            handlers.executeCommand(command, null);
+        } catch (Exception ex) {
+            org.eclipse.jface.dialogs.MessageDialog.openInformation(getShell(),
+                "Проверка обновлений",
+                "Штатная проверка обновлений EDT недоступна в этой сборке ("
+                + ex.getClass().getSimpleName() + "). Установленная версия "
+                + "плагина: " + pluginVersion() + ".");
+        }
+    }
+
     @Override
     protected void createButtonsForButtonBar(Composite parent) {
         Button automatic = createButton(parent, AUTOMATIC_RECEIVE_BUTTON_ID,
-            "Получить изменения (автоматически)", false);
+            "Получить (автоматически)", false);
         automatic.setEnabled(saved != null);
         automatic.setToolTipText("Получить изменения из классического хранилища "
             + "и применить все отличия штатным EDT Merge без открытия "
             + "редактора сравнения. Варианты из хранилища имеют приоритет. "
             + "Перед запуском требуется чистый Git.");
         Button receive = createButton(parent, MANUAL_RECEIVE_BUTTON_ID,
-            "Получить изменения (ручное сравнение)", false);
+            "Получить (сравнение)", false);
         receive.setEnabled(saved != null);
         receive.setToolTipText("Прежний выборочный механизм получения "
             + "с открытием штатного редактора сравнения и объединения EDT.");
         Button full = createButton(parent, FULL_REVIEW_BUTTON_ID,
-            "Получить полную конфигурацию из хранилища", false);
+            "Полное получение", false);
         full.setEnabled(saved != null);
         full.setToolTipText("Повторно обновить базу-посредник, выгрузить ВСЮ "
             + "конфигурацию в XML и открыть полное сравнение EDT. "
