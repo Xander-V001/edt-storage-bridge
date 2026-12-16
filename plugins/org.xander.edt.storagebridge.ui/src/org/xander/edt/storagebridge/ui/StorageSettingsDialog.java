@@ -355,6 +355,28 @@ public final class StorageSettingsDialog extends TitleAreaDialog {
         noteData.widthHint = 470;
         note.setLayoutData(noteData);
 
+        Group mirrorGroup = new Group(mainContent, SWT.NONE);
+        mirrorGroup.setText("Зеркало хранилища");
+        mirrorGroup.setLayout(new GridLayout(2, false));
+        GridData mirrorGroupData = new GridData(SWT.FILL, SWT.TOP, true, false);
+        mirrorGroupData.horizontalSpan = 2;
+        mirrorGroup.setLayoutData(mirrorGroupData);
+        Label mirrorState = new Label(mirrorGroup, SWT.WRAP);
+        GridData mirrorStateData = new GridData(SWT.FILL, SWT.CENTER, true, false);
+        mirrorStateData.widthHint = 300;
+        mirrorState.setLayoutData(mirrorStateData);
+        mirrorState.setText(mirrorStateText());
+        Button resetToMirror = new Button(mirrorGroup, SWT.PUSH);
+        resetToMirror.setText("Вернуть проект к хранилищу…");
+        resetToMirror.setToolTipText("Отменить ВСЕ изменения проекта относительно "
+            + "хранилища (закоммиченные, незакоммиченные и новые файлы): src проекта "
+            + "приводится к зеркалу хранилища и коммитится. Перед выполнением "
+            + "показывается список теряемых объектов. Хранилище не меняется.");
+        resetToMirror.setEnabled(saved != null);
+        resetToMirror.addListener(SWT.Selection, event -> {
+            if (saved != null) ProjectResetToMirror.start(getShell(), project, saved);
+        });
+
         Group plugin = new Group(mainContent, SWT.NONE);
         plugin.setText("Плагин");
         plugin.setLayout(new GridLayout(2, false));
@@ -751,6 +773,25 @@ public final class StorageSettingsDialog extends TitleAreaDialog {
                 + "Secure Storage и настройкам рабочей области.");
         }
         return false;
+    }
+
+    private String mirrorStateText() {
+        try {
+            Path dir = Path.of(project.getLocation().toOSString());
+            String mirror = org.xander.edt.storagebridge.core.StorageMirror.head(dir);
+            if (mirror == null) return "Зеркало не создано.";
+            long revision = org.xander.edt.storagebridge.core.StorageMirror.revision(dir, mirror);
+            String base = activeBranch == null ? null
+                : org.xander.edt.storagebridge.core.StorageMirror.base(dir, activeBranch);
+            long baseRevision = base == null ? -1
+                : org.xander.edt.storagebridge.core.StorageMirror.revision(dir, base);
+            return "Зеркало: версия " + revision + ". База ветки"
+                + (activeBranch == null ? "" : " " + activeBranch) + ": "
+                + (base == null ? "не задана" : "версия " + baseRevision) + ". Режим: "
+                + (saved != null && saved.mirrorSync() ? "включён" : "выключен") + ".";
+        } catch (Exception ex) {
+            return "Состояние зеркала не прочитано.";
+        }
     }
 
     private static String pluginVersion() {
