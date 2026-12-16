@@ -81,11 +81,15 @@ final class BridgeMcpOperations {
     }
 
     static void stage(Operation operation, String phase) {
+        stage(operation, phase, "Выполнение средствами EDT и 1С.");
+    }
+
+    static void stage(Operation operation, String phase, String detail) {
         synchronized (operation) {
             if (terminal(operation.state)) return;
             operation.state = "running";
             operation.phase = phase;
-            operation.detail = "Выполнение средствами EDT и 1С.";
+            operation.detail = detail;
         }
     }
 

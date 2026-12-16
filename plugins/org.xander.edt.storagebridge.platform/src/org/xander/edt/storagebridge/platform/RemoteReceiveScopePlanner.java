@@ -108,6 +108,11 @@ public final class RemoteReceiveScopePlanner {
         return Set.copyOf(available);
     }
 
+    /** Root/language identities saved in PENDING retain their full-review requirement. */
+    public static boolean requiresFullForPending(Set<String> pending) {
+        return pending.stream().anyMatch(RemoteReceiveScopePlanner::isRootOrLanguage);
+    }
+
     private static boolean isRootOrLanguage(String name) {
         return "Configuration".equals(name)
             || name.startsWith("Configuration.")

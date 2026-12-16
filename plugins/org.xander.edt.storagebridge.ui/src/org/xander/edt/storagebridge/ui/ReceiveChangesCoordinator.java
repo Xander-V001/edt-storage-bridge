@@ -38,6 +38,7 @@ import org.xander.edt.storagebridge.core.ReceiveConfirmationTexts;
 import org.xander.edt.storagebridge.core.ReceivePendingExplanation;
 import org.xander.edt.storagebridge.core.ReceiveReviewScope;
 import org.xander.edt.storagebridge.core.ReceiveCompletionPolicy;
+import org.xander.edt.storagebridge.core.ReceiveRetryPolicy;
 import org.xander.edt.storagebridge.core.ReceiveAttemptLedger.Phase;
 import org.xander.edt.storagebridge.edt.EdtDeltaComparisonService;
 import org.xander.edt.storagebridge.edt.EdtSelectiveReviewService;
@@ -73,6 +74,7 @@ import org.xander.edt.storagebridge.platform.ReferenceDependencyPlanner;
  */
 public final class ReceiveChangesCoordinator {
     private static final Duration TIMEOUT = Duration.ofMinutes(30);
+    private static final int MAX_RECEIVE_ATTEMPTS = 3;
     /**
      * TEMPORARILY DISABLED (21.10.2026): duplicate checkbox dialog shown
      * AFTER native EDT Merge. Cancel left a false PENDING queue, while OK
@@ -203,9 +205,50 @@ public final class ReceiveChangesCoordinator {
                         MCP_UNATTENDED.set(true);
                         BridgeMcpOperations.stage(operation, "RECEIVE");
                     }
-                    receiveInBackground(shell, project, settings, operationKey,
-                        intermediaryKey, mode, SubMonitor.convert(monitor, 100), outcome,
-                        operation);
+                    int limit = operation == null ? 1 : MAX_RECEIVE_ATTEMPTS;
+                    SubMonitor progress = SubMonitor.convert(monitor, limit * 100);
+                    AtomicReference<String> retryReason = new AtomicReference<>();
+                    AtomicReference<GitReceiveGuard.Baseline> originalGit =
+                        new AtomicReference<>();
+                    AtomicBoolean retryFull = new AtomicBoolean(false);
+                    for (int attempt = 1; attempt <= limit; attempt++) {
+                        retryReason.set(null);
+                        receiveInBackground(shell, project, settings, operationKey,
+                            intermediaryKey, mode, progress.split(100), outcome,
+                            operation, retryReason, originalGit, retryFull);
+                        String reason = retryReason.get();
+                        if (reason == null) break;
+                        // The attempt retained the project and intermediary locks.
+                        // PENDING and the new inventory were journaled before retry.
+                        if (attempt == limit || monitor.isCanceled()
+                                || Thread.currentThread().isInterrupted()) {
+                            ACTIVE.remove(operationKey);
+                            ACTIVE_INTERMEDIARIES.remove(intermediaryKey);
+                            if (monitor.isCanceled()
+                                    || Thread.currentThread().isInterrupted()) {
+                                // Same result as any other cancelled receive:
+                                // nothing merged, PENDING kept for the next run.
+                                BridgeMcpOperations.failed(operation, "RETRY_RECEIVE",
+                                    "Операция прервана между попытками получения. "
+                                        + "Ничего не объединялось; изменения сохранены "
+                                        + "в очереди ожидающих.", false);
+                                outcome.set(Status.CANCEL_STATUS);
+                                break;
+                            }
+                            String message = reason
+                                + ". Хранилище продолжает изменяться; выполнено "
+                                + limit + " попытки.";
+                            BridgeMcpOperations.failed(operation,
+                                "REPOSITORY_ADVANCED", message, false);
+                            outcome.set(new Status(IStatus.ERROR,
+                                "org.xander.edt.storagebridge.ui", message));
+                            break;
+                        }
+                        String message = reason + ". Получаем заново (попытка "
+                            + (attempt + 1) + " из " + limit + ").";
+                        BridgeMcpOperations.stage(operation, "RETRY_RECEIVE", message);
+                        BridgeActivator.getDefault().getLog().info(message);
+                    }
                 } catch (RuntimeException ex) {
                     // A failure must never leave the project permanently busy.
                     ACTIVE.remove(operationKey);
@@ -247,7 +290,10 @@ public final class ReceiveChangesCoordinator {
             StorageProjectSettings.Snapshot settings, String operationKey,
             String intermediaryKey, ReceiveMode mode, SubMonitor jobProgress,
             AtomicReference<IStatus> outcome,
-            BridgeMcpOperations.Operation operation) {
+            BridgeMcpOperations.Operation operation,
+            AtomicReference<String> retryReason,
+            AtomicReference<GitReceiveGuard.Baseline> originalGit,
+            AtomicBoolean retryFull) {
         final boolean unattended = operation != null;
         SelectiveDumpRunner.ExportResult export = null;
         // One native -update/-getChanges run produces XML and changed names.
@@ -316,6 +362,11 @@ public final class ReceiveChangesCoordinator {
             GitReceiveGuard.Baseline git = progress(jobProgress, 10, monitor -> {
                 monitor.beginTask("Проверка локальной ветки Git", 1);
                 var baseline = GitReceiveGuard.requireCleanBranch(project);
+                if (originalGit.get() != null && !originalGit.get().equals(baseline)) {
+                    throw new GitReceiveGuard.PostMergeGitMismatch(
+                        "Ветка или HEAD Git изменились между попытками получения.");
+                }
+                originalGit.compareAndSet(null, baseline);
                 monitor.worked(1);
                 return baseline;
             });
@@ -852,6 +903,16 @@ public final class ReceiveChangesCoordinator {
                     + "; before=" + revisionBeforeUpdate
                     + "; after=" + observedRevision
                     + "; native staged inventory remains journaled.");
+                if (unattended && ReceiveRetryPolicy.canRefresh(
+                        revisionBeforeUpdate, observedRevision,
+                        !journal.exists() && journal.phase() == Phase.NONE,
+                        jobProgress.isCanceled())) {
+                    retryFull.set(retryFull.get() || fullReview || recovery
+                        || changeScopeRequiresFull.get());
+                    retryReason.set("Хранилище изменилось при получении: "
+                        + revisionBeforeUpdate + " → " + observedRevision);
+                    return;
+                }
                 if (unattended) throw new IOException("Хранилище изменилось во время обновления базы-посредника.");
                 informationOnUi(shell, "Версия хранилища изменилась",
                     "Пока 1С обновляла базу-посредник, хранилище перешло "
@@ -900,7 +961,7 @@ public final class ReceiveChangesCoordinator {
             notInSource.removeAll(unindexedNativeNames.get());
             final Set<String> absentFromRemote = Set.copyOf(notInSource);
 
-            if (pending.isEmpty() && !fullReview
+            if (pending.isEmpty() && !fullReview && !retryFull.get()
                     && !changeScopeRequiresFull.get()) {
                 // 1C can advance HEAD for a repository comment/metadata-only
                 // commit without changing any configuration object. The
@@ -959,7 +1020,8 @@ public final class ReceiveChangesCoordinator {
                 return;
             }
             // Native 1C decides changes; full review is an explicit mode.
-            boolean requiresFull = fullReview
+            boolean pendingRequiresFull = RemoteReceiveScopePlanner.requiresFullForPending(pending);
+            boolean requiresFull = fullReview || retryFull.get() || pendingRequiresFull
                 || recovery || changeScopeRequiresFull.get()
                 || !absentFromRemote.isEmpty();
             if (requiresFull && !fullReview) {
@@ -988,6 +1050,12 @@ public final class ReceiveChangesCoordinator {
                     whyFull.append("• В штатном списке изменений есть "
                         + "Configuration или Language: требуется "
                         + "полное сравнение EDT.\n");
+                }
+                if (retryFull.get()) {
+                    whyFull.append("• Предыдущая попытка уже требовала полного сравнения.\n");
+                }
+                if (pendingRequiresFull) {
+                    whyFull.append("• Среди ожидающих изменений есть Configuration или Language.\n");
                 }
                 if (recovery) {
                     whyFull.append("• Восстанавливается незавершённая "
@@ -1286,6 +1354,15 @@ public final class ReceiveChangesCoordinator {
                 long headBeforeMerge = readLatestRevisionOrUnknown(
                     executable, transport, settings, jobProgress::isCanceled);
                 if (headBeforeMerge != revisionForReview.get()) {
+                    if (unattended && ReceiveRetryPolicy.canRefresh(
+                            revisionForReview.get(), headBeforeMerge,
+                            !journal.exists() && journal.phase() == Phase.NONE,
+                            jobProgress.isCanceled())) {
+                        retryFull.set(retryFull.get() || effectiveFull);
+                        retryReason.set("Хранилище изменилось перед объединением: "
+                            + revisionForReview.get() + " → " + headBeforeMerge);
+                        return;
+                    }
                     throw new IOException("Хранилище изменилось после выгрузки. "
                         + "Автоматическое объединение не начинается.");
                 }
@@ -2010,8 +2087,10 @@ public final class ReceiveChangesCoordinator {
                             "Failed to remove unused native 1C patch stage");
                     }
                 }
-                ACTIVE.remove(operationKey);
-                ACTIVE_INTERMEDIARIES.remove(intermediaryKey);
+                if (retryReason.get() == null) {
+                    ACTIVE.remove(operationKey);
+                    ACTIVE_INTERMEDIARIES.remove(intermediaryKey);
+                }
             }
         }
     }

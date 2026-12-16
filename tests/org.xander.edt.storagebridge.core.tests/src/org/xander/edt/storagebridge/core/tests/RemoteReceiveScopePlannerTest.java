@@ -225,4 +225,9 @@ public final class RemoteReceiveScopePlannerTest {
             Files.deleteIfExists(now);
         }
     }
+    @org.junit.Test public void pendingRootKeepsFullComparisonOnFreshReceive() {
+        org.junit.Assert.assertTrue(RemoteReceiveScopePlanner.requiresFullForPending(java.util.Set.of("Configuration.КаминЗарплатаДляБюджетныхУчреждений", "CommonModule.Example")));
+        org.junit.Assert.assertTrue(RemoteReceiveScopePlanner.requiresFullForPending(java.util.Set.of("Language.Russian")));
+        org.junit.Assert.assertFalse(RemoteReceiveScopePlanner.requiresFullForPending(java.util.Set.of("CommonModule.Example")));
+    }
 }
