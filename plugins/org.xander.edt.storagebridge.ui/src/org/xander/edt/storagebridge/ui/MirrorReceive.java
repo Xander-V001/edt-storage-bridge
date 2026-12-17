@@ -98,10 +98,18 @@ final class MirrorReceive {
         } else if (full) {
             next = StorageMirror.writeFullSource(dir, converted, mirror, revision, mirror);
         } else {
-            if (mirrorRevision != reviewedBefore) {
+            // A mirror AHEAD of the processed revision is normal after our own
+            // publication (recordPublished advances the mirror, the
+            // intermediary still stands at the old revision). The native delta
+            // since reviewedBefore covers the published objects as well, so
+            // writing it on top of the mirror is correct. A mirror BEHIND means
+            // a receive without the mirror route: its objects are unknown.
+            if (mirrorRevision < reviewedBefore
+                    || !StorageMirror.descendsFrom(dir, mirror, reviewedBefore)) {
                 throw new Problem("Зеркало соответствует ревизии " + mirrorRevision
-                    + ", а проект обработал ревизию " + reviewedBefore + " (получение "
-                    + "выполнялось без режима зеркала). Пересоздайте зеркало командой "
+                    + ", а проект обработал ревизию " + reviewedBefore + "; зеркало не "
+                    + "продолжает обработанную ревизию (вероятно, получение выполнялось "
+                    + "без режима зеркала). Пересоздайте зеркало командой "
                     + "«Зеркало хранилища» и повторите получение.");
             }
             next = StorageMirror.writeObjects(dir, converted, mirror, revision);

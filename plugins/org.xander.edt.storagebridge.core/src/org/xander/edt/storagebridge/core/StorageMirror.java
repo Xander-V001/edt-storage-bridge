@@ -57,6 +57,26 @@ public final class StorageMirror {
     }
 
     /**
+     * True when the mirror commit itself or one of its first-parent ancestors
+     * records exactly the given revision, and all commits in between record
+     * higher revisions (a continuous chain, e.g. own publications written
+     * after the last processed revision).
+     */
+    public static boolean descendsFrom(Path projectDir, String mirrorCommit, long revision)
+            throws IOException, InterruptedException {
+        if (mirrorCommit == null || revision < 1) return false;
+        String list = GitCli.text(projectDir, "rev-list", "--first-parent", "--max-count=50",
+            mirrorCommit);
+        for (String commit : list.split("\\R")) {
+            if (commit.isBlank()) continue;
+            long r = revision(projectDir, commit.strip());
+            if (r == revision) return true;
+            if (r < revision) return false;
+        }
+        return false;
+    }
+
+    /**
      * Write a mirror commit whose project src/ is exactly convertedRoot/src.
      * Everything outside the project's src/ is taken from baseTreeish
      * (project settings, other projects), so the commit is a complete
