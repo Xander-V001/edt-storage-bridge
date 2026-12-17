@@ -66,7 +66,14 @@ public final class GitCli {
                 builder.redirectInput(in.toFile());
             }
             if (env != null) builder.environment().putAll(env);
-            process = builder.start();
+            try {
+                process = builder.start();
+            } catch (IOException start) {
+                int length = cmd.stream().mapToInt(a -> a.length() + 3).sum();
+                throw new IOException("Не удалось запустить git " + args[0]
+                    + " (аргументов: " + cmd.size() + ", длина командной строки: "
+                    + length + "): " + start.getMessage(), start);
+            }
             if (stdin == null) process.getOutputStream().close();
             if (!process.waitFor(30, TimeUnit.MINUTES)) {
                 process.destroyForcibly();

@@ -148,12 +148,7 @@ public final class StorageMirror {
         var env = Map.of("GIT_INDEX_FILE", index.toString());
         try {
             GitCli.run(projectDir, env, null, "read-tree", previousMirror);
-            if (!ownerPaths.isEmpty()) {
-                var rm = new ArrayList<String>(List.of("rm", "--cached", "-r", "-q", "-f",
-                    "--ignore-unmatch", "--"));
-                rm.addAll(ownerPaths);
-                GitCli.run(projectDir, env, null, rm.toArray(String[]::new));
-            }
+            removeFromIndex(projectDir, env, ownerPaths);
             addFiles(projectDir, env, src, files, prefix);
             return commit(projectDir, env, revision, previousMirror);
         } finally {
@@ -184,22 +179,57 @@ public final class StorageMirror {
         try {
             GitCli.run(projectDir, env, null, "read-tree", previousMirror);
             if (!paths.isEmpty()) {
-                var rm = new ArrayList<String>(List.of("rm", "--cached", "-r", "-q", "-f",
-                    "--ignore-unmatch", "--"));
-                rm.addAll(paths);
-                GitCli.run(projectDir, env, null, rm.toArray(String[]::new));
-                var ls = new ArrayList<String>(List.of("ls-tree", "-r", "-z",
-                    "--full-name", sourceCommit, "--"));
-                ls.addAll(paths);
-                byte[] entries = GitCli.run(projectDir, Map.of(), null,
-                    ls.toArray(String[]::new));
-                if (entries.length > 0) {
-                    GitCli.run(projectDir, env, entries, "update-index", "-z", "--index-info");
+                removeFromIndex(projectDir, env, paths);
+                var entries = new ByteArrayOutputStream();
+                for (List<String> chunk : chunks(paths)) {
+                    var ls = new ArrayList<String>(List.of("ls-tree", "-r", "-z",
+                        "--full-name", sourceCommit, "--"));
+                    ls.addAll(chunk);
+                    entries.writeBytes(GitCli.run(projectDir, Map.of(), null,
+                        ls.toArray(String[]::new)));
+                }
+                if (entries.size() > 0) {
+                    GitCli.run(projectDir, env, entries.toByteArray(),
+                        "update-index", "-z", "--index-info");
                 }
             }
             return commit(projectDir, env, revision, previousMirror);
         } finally {
             Files.deleteIfExists(index);
+        }
+    }
+
+    /**
+     * Windows limits a command line to 32767 characters; a receive with its
+     * referenced import context easily names hundreds of objects (757 on
+     * 17.12.2026). Path arguments are therefore passed in bounded chunks.
+     */
+    private static final int MAX_ARGS_CHARS = 8000;
+
+    static List<List<String>> chunks(java.util.Collection<String> paths) {
+        var result = new ArrayList<List<String>>();
+        var current = new ArrayList<String>();
+        int length = 0;
+        for (String p : paths) {
+            if (!current.isEmpty() && length + p.length() + 3 > MAX_ARGS_CHARS) {
+                result.add(current);
+                current = new ArrayList<>();
+                length = 0;
+            }
+            current.add(p);
+            length += p.length() + 3;
+        }
+        if (!current.isEmpty()) result.add(current);
+        return result;
+    }
+
+    private static void removeFromIndex(Path projectDir, Map<String, String> env,
+            java.util.Collection<String> paths) throws IOException, InterruptedException {
+        for (List<String> chunk : chunks(paths)) {
+            var rm = new ArrayList<String>(List.of("rm", "--cached", "-r", "-q", "-f",
+                "--ignore-unmatch", "--"));
+            rm.addAll(chunk);
+            GitCli.run(projectDir, env, null, rm.toArray(String[]::new));
         }
     }
 
