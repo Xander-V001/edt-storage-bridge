@@ -115,6 +115,9 @@ public final class OutgoingManualHandoffCoordinator {
                     requireHead(settings, exe, infobase, reviewedRevision, monitor);
                     requireInventory(probe, expectedInventory, monitor);
                     approvedPlan.verifyFiles(exportedXmlRoot);
+                    stage = "Проверка команд форм в выгрузке EDT";
+                    approvedPlan.verifyFormCommands(exportedXmlRoot,
+                        OutgoingWholeObjectWriteCoordinator.projectSrc(project));
 
                     root = BridgeActivator.getDefault().getStateLocation()
                         .toFile().toPath().resolve("outgoing-manual-handoff")
@@ -230,10 +233,13 @@ public final class OutgoingManualHandoffCoordinator {
                             "Manual candidate preparation failed at " + stage, ex));
                     Path failureFolder = root;
                     String failedAt = stage;
+                    String reason = ex instanceof
+                        org.xander.edt.storagebridge.core.OutgoingFormCommandCheck.EmptyFormCommandsException
+                        ? ex.getMessage() + "\n" : "";
                     if (!display.isDisposed()) display.asyncExec(() -> {
                         if (!shell.isDisposed()) MessageDialog.openWarning(shell,
                             "Ручное помещение не подготовлено",
-                            "Ошибка на этапе: " + failedAt + ".\n"
+                            "Ошибка на этапе: " + failedAt + ".\n" + reason
                             + "База-посредник и хранилище не изменялись "
                             + "командами помещения.\n"
                             + (failureFolder == null ? "" :

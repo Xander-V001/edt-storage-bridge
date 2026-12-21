@@ -191,6 +191,19 @@ public final class OutgoingWholeObjectWritePlan {
         Files.write(loadList, utf8Bom);
     }
 
+    /**
+     * Stops before Designer when the native EDT export lost commands of form
+     * items that the project defines (stale EDT derived data of the form).
+     * @see OutgoingFormCommandCheck
+     */
+    public void verifyFormCommands(Path exportRoot, Path projectSrc) throws IOException {
+        var owners = new LinkedHashMap<String, String>();
+        for (int i = 0; i < edtOwners.size(); i++) {
+            owners.put(edtOwners.get(i), nativeNames.get(i));
+        }
+        OutgoingFormCommandCheck.require(exportRoot, projectSrc, owners, exportFiles);
+    }
+
     /** All export artifacts are verified before passing to Designer. */
     public void verifyFiles(Path exportRoot) throws IOException {
         if (exportRoot == null || !Files.isDirectory(exportRoot,

@@ -16,6 +16,7 @@ import org.eclipse.jface.dialogs.MessageDialog;
 import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Shell;
 
+import org.xander.edt.storagebridge.core.OutgoingFormCommandCheck;
 import org.xander.edt.storagebridge.core.OutgoingMetadataObjectPlan;
 import org.xander.edt.storagebridge.core.OutgoingWholeObjectWritePlan;
 import org.xander.edt.storagebridge.edt.EdtPublicServiceBridge;
@@ -173,6 +174,11 @@ public final class OutgoingWholeObjectWriteCoordinator {
                         throw new IOException("Selected owners changed after preview");
                     }
                     plan.verifyFiles(exportRoot);
+                    // Stale EDT derived data of a form makes the native
+                    // export write "0" instead of a defined command; Load
+                    // would clear the button's command in 1C.
+                    phase = "EXPORT_CHECK";
+                    plan.verifyFormCommands(exportRoot, projectSrc(project));
                     plan.writeScopes(lockXml, commitXml, loadList);
                     journal.selectedScope(plan.lockOwners().size(),
                         plan.loadFiles().size(), sha256(plan.nativeNames().toString()));
@@ -317,16 +323,20 @@ public final class OutgoingWholeObjectWriteCoordinator {
             .log(new Status(IStatus.ERROR, PLUGIN,
                 "Outgoing metadata publish failed at " + phase, ex));
         Path diagnostic = journal == null ? null : journal.directory();
+        String reason = ex instanceof OutgoingFormCommandCheck.EmptyFormCommandsException
+            ? ex.getMessage() + "\n" : "";
         if (operation != null) BridgeMcpOperations.failed(operation, phase,
-            "Ошибка " + ex.getClass().getSimpleName()
-            + (mutationStarted
-                ? ". Результат операций 1С неизвестен; проверьте базу и захваты."
-                : ". Запись в хранилище не начиналась."),
+            reason.isEmpty()
+                ? "Ошибка " + ex.getClass().getSimpleName()
+                    + (mutationStarted
+                        ? ". Результат операций 1С неизвестен; проверьте базу и захваты."
+                        : ". Запись в хранилище не начиналась.")
+                : reason + "Запись в хранилище не начиналась.",
             mutationStarted);
         else if (!display.isDisposed()) display.asyncExec(() -> {
             if (!shell.isDisposed()) MessageDialog.openWarning(shell,
                 "Помещение остановлено",
-                (mutationStarted
+                reason + (mutationStarted
                     ? "Конфигуратор мог изменить тестовую базу или хранилище. "
                       + "Проверьте состояние базы и захватов перед повтором."
                     : "Запись в хранилище не начиналась.")
@@ -336,6 +346,11 @@ public final class OutgoingWholeObjectWriteCoordinator {
         });
         return new Status(IStatus.ERROR, PLUGIN,
             "Outgoing metadata publish failed at " + phase);
+    }
+
+    /** EDT project sources ({@code src}) as kept on disk. */
+    static Path projectSrc(IProject project) {
+        return project.getLocation().toFile().toPath().resolve("src");
     }
 
     private static void requireSameInfobase(ChangeDetectionRequest request,
