@@ -199,6 +199,56 @@ public final class StorageMirror {
         }
     }
 
+    /** Result of {@link #alignUntouched}: local files kept, files taken from the mirror. */
+    public record Alignment(List<String> localChanges, List<String> restored,
+            List<String> deleted) {}
+
+    /**
+     * After the EDT three-way merge: every src file the project did NOT change
+     * since the branch base (base..head) must be exactly as in the received
+     * mirror commit - that is plain three-way semantics. EDT's model merge
+     * may serialize such a file differently or recompute it (observed
+     * 22.12.2026: Configuration.distr support modes of 134 new library
+     * objects lost). Those files are written from the mirror; files the
+     * project changed keep the EDT merge result.
+     *
+     * @param head project HEAD before the merge (the working tree was clean)
+     */
+    public static Alignment alignUntouched(Path projectDir, String base, String head,
+            String next) throws IOException, InterruptedException {
+        var local = new java.util.LinkedHashSet<String>(GitCli.nul(GitCli.run(projectDir,
+            Map.of(), null, "diff", "--name-only", "-z", "--no-renames", "--relative",
+            base, head, "--", "src")));
+        var differing = new java.util.LinkedHashSet<String>(GitCli.nul(GitCli.run(projectDir,
+            Map.of(), null, "diff", "--name-only", "-z", "--no-renames", "--relative",
+            next, "--", "src")));
+        differing.addAll(GitCli.nul(GitCli.run(projectDir, Map.of(), null,
+            "ls-files", "--others", "--exclude-standard", "-z", "--", "src")));
+        differing.removeAll(local);
+        var inMirror = new java.util.HashSet<String>();
+        for (List<String> chunk : chunks(differing)) {
+            var ls = new ArrayList<String>(List.of("ls-tree", "-r", "-z", "--name-only",
+                next, "--"));
+            ls.addAll(chunk);
+            // Without --full-name ls-tree prints paths relative to -C projectDir.
+            inMirror.addAll(GitCli.nul(GitCli.run(projectDir, Map.of(), null,
+                ls.toArray(String[]::new))));
+        }
+        var restored = new ArrayList<String>();
+        var deleted = new ArrayList<String>();
+        for (String p : differing) (inMirror.contains(p) ? restored : deleted).add(p);
+        for (List<String> chunk : chunks(restored)) {
+            var co = new ArrayList<String>(List.of("checkout", next, "--"));
+            co.addAll(chunk);
+            GitCli.run(projectDir, Map.of(), null, co.toArray(String[]::new));
+        }
+        if (!deleted.isEmpty()) {
+            removeFromIndex(projectDir, Map.of(), deleted);
+            for (String p : deleted) Files.deleteIfExists(projectDir.resolve(p));
+        }
+        return new Alignment(List.copyOf(local), restored, deleted);
+    }
+
     /**
      * Windows limits a command line to 32767 characters; a receive with its
      * referenced import context easily names hundreds of objects (757 on

@@ -316,6 +316,7 @@ public final class ReceiveChangesCoordinator {
         final boolean mirrorRoute = settings.mirrorSync() && MirrorReceive.ready(project);
         final boolean automatic = mode == ReceiveMode.AUTOMATIC || mirrorRoute;
         final AtomicReference<String> receivedMirror = new AtomicReference<>();
+        final AtomicReference<String> receivedMirrorNote = new AtomicReference<>();
         AtomicReference<String> phase = new AtomicReference<>("Проверка настроек");
         AtomicBoolean updateAttempted = new AtomicBoolean(false);
         // Native exit=0 is not yet a verified post-update base inventory.
@@ -1413,6 +1414,7 @@ public final class ReceiveChangesCoordinator {
                             return;
                         }
                         receivedMirror.set(mirrorMerge.mirrorCommit());
+                        receivedMirrorNote.set(mirrorMerge.note());
                         mergeResult = new org.xander.edt.storagebridge.edt
                             .IncomingNativeAutomaticMerge.Result(
                                 mirrorMerge.result().changedFiles(),
@@ -1468,7 +1470,8 @@ public final class ReceiveChangesCoordinator {
                     + "; full=" + effectiveFull);
                 // Mirror mode only: commit the received files, move the base.
                 String mirrorNote = receivedMirror.get() == null ? null
-                    : MirrorReceive.finish(project, branch, receivedMirror.get(), finalHead);
+                    : receivedMirrorNote.get() + "\n"
+                        + MirrorReceive.finish(project, branch, receivedMirror.get(), finalHead);
                 if (unattended) BridgeMcpOperations.completed(operation, "RECEIVE",
                     "EDT применила входящие отличия. Ревизия: " + finalHead
                     + ", обработано PENDING: " + receivedCount
@@ -1479,7 +1482,7 @@ public final class ReceiveChangesCoordinator {
                         ? "EDT применила все отличия из хранилища без "
                             + "открытия редактора сравнения.\n"
                         : "Трёхстороннее объединение через зеркало: изменения хранилища "
-                            + "влиты, ваши непомещённые правки сохранены.\n")
+                            + "влиты.\n")
                     + "Обработанная версия хранилища: " + finalHead + ".\n"
                     + "Ожидавших изменений обработано: " + receivedCount
                     + (mirrorNote == null

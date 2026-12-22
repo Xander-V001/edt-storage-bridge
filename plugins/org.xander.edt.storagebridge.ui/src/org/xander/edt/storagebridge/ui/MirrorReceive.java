@@ -31,7 +31,7 @@ import com._1c.g5.v8.dt.compare.core.CompareMergeProcessDescriptor;
  */
 final class MirrorReceive {
 
-    record Merge(String mirrorCommit, MirrorThreeWayMerge.Result result) {}
+    record Merge(String mirrorCommit, MirrorThreeWayMerge.Result result, String note) {}
 
     /** Both sides changed the same place; the project was not changed. */
     static final class Conflict extends IOException {
@@ -118,12 +118,38 @@ final class MirrorReceive {
         int changed = StorageMirror.diff(dir, head, next).size();
         CompareMergeProcessDescriptor descriptor =
             MirrorThreeWayMerge.descriptor(project, next, base, monitor);
+        MirrorThreeWayMerge.Result result;
         if (descriptor == null) {
-            return new Merge(next, new MirrorThreeWayMerge.Result(0, false, false, 0, null));
+            result = new MirrorThreeWayMerge.Result(0, false, false, 0, null);
+        } else {
+            result = MirrorThreeWayMerge.run(descriptor, changed, monitor);
+            if (result.conflict()) throw new Conflict(result.descriptor(), result.conflictNodes());
         }
-        var result = MirrorThreeWayMerge.run(descriptor, changed, monitor);
-        if (result.conflict()) throw new Conflict(result.descriptor(), result.conflictNodes());
-        return new Merge(next, result);
+        // Files the project did not change must end up exactly as in the
+        // repository, whatever EDT's model merge wrote for them.
+        var alignment = StorageMirror.alignUntouched(dir, base, head, next);
+        int fixed = alignment.restored().size() + alignment.deleted().size();
+        if (fixed > 0) {
+            BridgeActivator.getDefault().getLog().info("Mirror receive aligned untouched files "
+                + "with the repository: restored=" + alignment.restored().size()
+                + "; deleted=" + alignment.deleted().size()
+                + "; first=" + (alignment.restored().isEmpty()
+                    ? alignment.deleted().get(0) : alignment.restored().get(0)));
+            try {
+                project.refreshLocal(org.eclipse.core.resources.IResource.DEPTH_INFINITE,
+                    monitor);
+            } catch (org.eclipse.core.runtime.CoreException ex) {
+                throw new IOException("Файлы взяты из хранилища, но EDT не обновила проект: "
+                    + ex.getMessage(), ex);
+            }
+        }
+        int local = alignment.localChanges().size();
+        String note = (local == 0
+            ? "Непомещённых правок в проекте не было."
+            : "Непомещённые правки проекта сохранены (файлов: " + local + ").")
+            + (fixed == 0 ? ""
+                : " Файлов, приведённых точно к хранилищу после объединения EDT: " + fixed + ".");
+        return new Merge(next, result, note);
     }
 
     /**
@@ -143,7 +169,7 @@ final class MirrorReceive {
             String message = "// Получено из хранилища: ревизия " + revision + "\n"
                 + "// Трёхстороннее объединение EDT через зеркало хранилища ("
                 + StorageMirror.REF + " " + mirrorCommit.substring(0, 8)
-                + "); непомещённые правки проекта сохранены\n"
+                + ")\n"
                 + "// Коммит создан EDT StorageBridge автоматически после получения изменений\n";
             Path file = Files.createTempFile("edt-storage-receive-", ".txt");
             try {
