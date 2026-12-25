@@ -1,0 +1,782 @@
+﻿<?xml version="1.0" encoding="UTF-8"?>
+<Form xmlns="http://v8.1c.ru/8.3/xcf/logform" xmlns:app="http://v8.1c.ru/8.2/managed-application/core" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:dcscor="http://v8.1c.ru/8.1/data-composition-system/core" xmlns:dcssch="http://v8.1c.ru/8.1/data-composition-system/schema" xmlns:dcsset="http://v8.1c.ru/8.1/data-composition-system/settings" xmlns:ent="http://v8.1c.ru/8.1/data/enterprise" xmlns:lf="http://v8.1c.ru/8.2/managed-application/logform" xmlns:pal="http://v8.1c.ru/8.1/data/ui/colors/palette" xmlns:style="http://v8.1c.ru/8.1/data/ui/style" xmlns:sys="http://v8.1c.ru/8.1/data/ui/fonts/system" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:web="http://v8.1c.ru/8.1/data/ui/colors/web" xmlns:win="http://v8.1c.ru/8.1/data/ui/colors/windows" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.21">
+	<WindowOpeningMode>DontBlock</WindowOpeningMode>
+	<Group>Vertical</Group>
+	<VerticalScroll>useIfNecessary</VerticalScroll>
+	<ScaleVariant>Compact</ScaleVariant>
+	<AutoCommandBar name="ФормаКоманднаяПанель" id="-1">
+		<ChildItems>
+			<Button name="ФормаПровести" id="60">
+				<Type>CommandBarButton</Type>
+				<Representation>Picture</Representation>
+				<CommandName>Form.StandardCommand.Post</CommandName>
+				<LocationInCommandBar>InCommandBarAndInAdditionalSubmenu</LocationInCommandBar>
+				<ExtendedTooltip name="ФормаПровестиРасширеннаяПодсказка" id="61"/>
+			</Button>
+			<Button name="ФормаОтменаПроведения" id="62">
+				<Type>CommandBarButton</Type>
+				<Representation>Picture</Representation>
+				<CommandName>Form.StandardCommand.UndoPosting</CommandName>
+				<LocationInCommandBar>InCommandBarAndInAdditionalSubmenu</LocationInCommandBar>
+				<ExtendedTooltip name="ФормаОтменаПроведенияРасширеннаяПодсказка" id="63"/>
+			</Button>
+			<Button name="ФормаУстановитьПометкуУдаления" id="64">
+				<Type>CommandBarButton</Type>
+				<Representation>Picture</Representation>
+				<CommandName>Form.StandardCommand.SetDeletionMark</CommandName>
+				<LocationInCommandBar>InCommandBarAndInAdditionalSubmenu</LocationInCommandBar>
+				<ExtendedTooltip name="ФормаУстановитьПометкуУдаленияРасширеннаяПодсказка" id="65"/>
+			</Button>
+			<Button name="ФормаУстановитьИнтервал" id="66">
+				<Type>CommandBarButton</Type>
+				<Representation>Picture</Representation>
+				<CommandName>Form.StandardCommand.SetDateInterval</CommandName>
+				<LocationInCommandBar>InCommandBarAndInAdditionalSubmenu</LocationInCommandBar>
+				<ExtendedTooltip name="ФормаУстановитьИнтервалРасширеннаяПодсказка" id="67"/>
+			</Button>
+		</ChildItems>
+	</AutoCommandBar>
+	<Events>
+		<Event name="NotificationProcessing">ОбработкаОповещения</Event>
+		<Event name="OnCreateAtServer">ПриСозданииНаСервере</Event>
+	</Events>
+	<ChildItems>
+		<LabelField name="СтрокаОтборы" id="68">
+			<DataPath>СтрокаОтборы</DataPath>
+			<TitleLocation>None</TitleLocation>
+			<ToolTip>
+				<v8:item>
+					<v8:lang>ru</v8:lang>
+					<v8:content>Список установленных отборов</v8:content>
+				</v8:item>
+			</ToolTip>
+			<Hiperlink>true</Hiperlink>
+			<ContextMenu name="СтрокаОтборыКонтекстноеМеню" id="69"/>
+			<ExtendedTooltip name="СтрокаОтборыРасширеннаяПодсказка" id="70"/>
+			<Events>
+				<Event name="Click">СтрокаОтборыНажатие</Event>
+			</Events>
+		</LabelField>
+		<UsualGroup name="ГруппаОтбор" id="88">
+			<Title>
+				<v8:item>
+					<v8:lang>ru</v8:lang>
+					<v8:content>Группа отбор</v8:content>
+				</v8:item>
+			</Title>
+			<ToolTip>
+				<v8:item>
+					<v8:lang>ru</v8:lang>
+					<v8:content>Группа отбор</v8:content>
+				</v8:item>
+			</ToolTip>
+			<Group>Vertical</Group>
+			<Behavior>Usual</Behavior>
+			<Representation>None</Representation>
+			<ShowTitle>false</ShowTitle>
+			<ExtendedTooltip name="ГруппаОтборРасширеннаяПодсказка" id="89"/>
+			<ChildItems>
+				<InputField name="ОтборОрганизация" id="90">
+					<DataPath>ОтборОрганизация</DataPath>
+					<TitleLocation>Left</TitleLocation>
+					<ToolTip>
+						<v8:item>
+							<v8:lang>ru</v8:lang>
+							<v8:content>Выберите учреждение для отбора</v8:content>
+						</v8:item>
+					</ToolTip>
+					<ClearButton>true</ClearButton>
+					<ChoiceFoldersAndItems>Items</ChoiceFoldersAndItems>
+					<ContextMenu name="ОтборОрганизацияКонтекстноеМеню" id="91"/>
+					<ExtendedTooltip name="ОтборОрганизацияРасширеннаяПодсказка" id="92"/>
+					<Events>
+						<Event name="OnChange">ОтборОрганизацияПриИзменении</Event>
+					</Events>
+				</InputField>
+				<InputField name="ОтборПодразделение" id="93">
+					<DataPath>ОтборПодразделение</DataPath>
+					<TitleLocation>Left</TitleLocation>
+					<ToolTip>
+						<v8:item>
+							<v8:lang>ru</v8:lang>
+							<v8:content>Выберите подразделение для отбора</v8:content>
+						</v8:item>
+					</ToolTip>
+					<ClearButton>true</ClearButton>
+					<ChoiceFoldersAndItems>Items</ChoiceFoldersAndItems>
+					<ContextMenu name="ОтборПодразделениеКонтекстноеМеню" id="94"/>
+					<ExtendedTooltip name="ОтборПодразделениеРасширеннаяПодсказка" id="95"/>
+					<Events>
+						<Event name="OnChange">ОтборПриИзменении</Event>
+					</Events>
+				</InputField>
+				<InputField name="ОтборСотрудник" id="96">
+					<DataPath>ОтборСотрудник</DataPath>
+					<TitleLocation>Left</TitleLocation>
+					<ToolTip>
+						<v8:item>
+							<v8:lang>ru</v8:lang>
+							<v8:content>Выберите сотрудника для отбора</v8:content>
+						</v8:item>
+					</ToolTip>
+					<ClearButton>true</ClearButton>
+					<ChoiceFoldersAndItems>Items</ChoiceFoldersAndItems>
+					<ContextMenu name="ОтборСотрудникКонтекстноеМеню" id="97"/>
+					<ExtendedTooltip name="ОтборСотрудникРасширеннаяПодсказка" id="98"/>
+					<Events>
+						<Event name="OnChange">ОтборПриИзменении</Event>
+					</Events>
+				</InputField>
+				<UsualGroup name="ГруппаКоманды" id="99">
+					<Title>
+						<v8:item>
+							<v8:lang>ru</v8:lang>
+							<v8:content>Группа команды</v8:content>
+						</v8:item>
+					</Title>
+					<ToolTip>
+						<v8:item>
+							<v8:lang>ru</v8:lang>
+							<v8:content>Группа команды</v8:content>
+						</v8:item>
+					</ToolTip>
+					<Group>AlwaysHorizontal</Group>
+					<Behavior>Usual</Behavior>
+					<Representation>None</Representation>
+					<ShowTitle>false</ShowTitle>
+					<ExtendedTooltip name="ГруппаКомандыРасширеннаяПодсказка" id="100"/>
+					<ChildItems>
+						<InputField name="ОтборСтатьяФинансирования" id="101">
+							<DataPath>ОтборСтатьяФинансирования</DataPath>
+							<TitleLocation>Left</TitleLocation>
+							<DropListButton>true</DropListButton>
+							<ChoiceButton>false</ChoiceButton>
+							<ClearButton>true</ClearButton>
+							<OpenButton>true</OpenButton>
+							<ChooseType>false</ChooseType>
+							<ContextMenu name="ОтборСтатьяФинансированияКонтекстноеМеню" id="102"/>
+							<ExtendedTooltip name="ОтборСтатьяФинансированияРасширеннаяПодсказка" id="103"/>
+							<Events>
+								<Event name="OnChange">ОтборСтатьяФинансированияПриИзменении</Event>
+								<Event name="StartChoice">ОтборСтатьяФинансированияНачалоВыбора</Event>
+								<Event name="Clearing">ОтборСтатьяФинансированияОчистка</Event>
+							</Events>
+						</InputField>
+						<Button name="КомандаПодбор" id="104">
+							<Type>UsualButton</Type>
+							<Representation>PictureAndText</Representation>
+							<CommandName>Form.Command.КомандаПодбор</CommandName>
+							<Picture>
+								<xr:Ref>StdPicture.CloneListItem</xr:Ref>
+								<xr:LoadTransparent>true</xr:LoadTransparent>
+							</Picture>
+							<Title>
+								<v8:item>
+									<v8:lang>ru</v8:lang>
+									<v8:content>Подбор</v8:content>
+								</v8:item>
+							</Title>
+							<ExtendedTooltip name="КомандаПодборРасширеннаяПодсказка" id="105"/>
+						</Button>
+					</ChildItems>
+				</UsualGroup>
+			</ChildItems>
+		</UsualGroup>
+		<Table name="Список" id="1">
+			<Representation>List</Representation>
+			<DefaultItem>true</DefaultItem>
+			<RowSelectionMode>Cell</RowSelectionMode>
+			<HorizontalLinesBWA>true</HorizontalLinesBWA>
+			<VerticalLinesBWA>true</VerticalLinesBWA>
+			<UseAlternationRowColorBWA>true</UseAlternationRowColorBWA>
+			<InitialTreeView>ExpandTopLevel</InitialTreeView>
+			<EnableStartDrag>true</EnableStartDrag>
+			<FileDragMode>AsFile</FileDragMode>
+			<DataPath>Список</DataPath>
+			<RowPictureDataPath>Список.DefaultPicture</RowPictureDataPath>
+			<SearchStringLocation>CommandBar</SearchStringLocation>
+			<ViewStatusLocation>Top</ViewStatusLocation>
+			<SearchControlLocation>CommandBar</SearchControlLocation>
+			<ShowCommandBar>auto</ShowCommandBar>
+			<AutoRefresh>false</AutoRefresh>
+			<AutoRefreshPeriod>60</AutoRefreshPeriod>
+			<Period>
+				<v8:variant xsi:type="v8:StandardPeriodVariant">Custom</v8:variant>
+				<v8:startDate>0001-01-01T00:00:00</v8:startDate>
+				<v8:endDate>0001-01-01T00:00:00</v8:endDate>
+			</Period>
+			<ChoiceFoldersAndItems>Items</ChoiceFoldersAndItems>
+			<RestoreCurrentRow>false</RestoreCurrentRow>
+			<TopLevelParent xsi:nil="true"/>
+			<ShowRoot>true</ShowRoot>
+			<AllowRootChoice>false</AllowRootChoice>
+			<UpdateOnDataChange>Auto</UpdateOnDataChange>
+			<AllowGettingCurrentRowURL>true</AllowGettingCurrentRowURL>
+			<ContextMenu name="СписокКонтекстноеМеню" id="2"/>
+			<AutoCommandBar name="СписокКоманднаяПанель" id="3">
+				<ChildItems>
+					<Button name="СписокУстановитьИнтервал85" id="173">
+						<Type>CommandBarButton</Type>
+						<Representation>Picture</Representation>
+						<CommandName>Form.Item.Список.StandardCommand.SetDateInterval</CommandName>
+						<LocationInCommandBar>InCommandBar</LocationInCommandBar>
+						<ExtendedTooltip name="СписокУстановитьИнтервал85РасширеннаяПодсказка" id="174"/>
+					</Button>
+					<Button name="СписокПровести85" id="175">
+						<Type>CommandBarButton</Type>
+						<Representation>Picture</Representation>
+						<CommandName>Form.Item.Список.StandardCommand.Post</CommandName>
+						<LocationInCommandBar>InCommandBar</LocationInCommandBar>
+						<ExtendedTooltip name="СписокПровести85РасширеннаяПодсказка" id="176"/>
+					</Button>
+					<Button name="СписокОтменаПроведения85" id="177">
+						<Type>CommandBarButton</Type>
+						<Representation>Picture</Representation>
+						<CommandName>Form.Item.Список.StandardCommand.UndoPosting</CommandName>
+						<LocationInCommandBar>InCommandBar</LocationInCommandBar>
+						<ExtendedTooltip name="СписокОтменаПроведения85РасширеннаяПодсказка" id="178"/>
+					</Button>
+					<Button name="СписокУстановитьПометкуУдаления85" id="179">
+						<Type>CommandBarButton</Type>
+						<Representation>Picture</Representation>
+						<CommandName>Form.Item.Список.StandardCommand.SetDeletionMark</CommandName>
+						<LocationInCommandBar>InCommandBar</LocationInCommandBar>
+						<ExtendedTooltip name="СписокУстановитьПометкуУдаления85РасширеннаяПодсказка" id="180"/>
+					</Button>
+				</ChildItems>
+			</AutoCommandBar>
+			<ExtendedTooltip name="СписокExtendedTooltip" id="38"/>
+			<SearchStringAddition name="СписокСтрокаПоиска" id="51">
+				<AdditionSource>
+					<Item>Список</Item>
+					<Type>SearchStringRepresentation</Type>
+				</AdditionSource>
+				<ContextMenu name="СписокСтрокаПоискаКонтекстноеМеню" id="52"/>
+				<ExtendedTooltip name="СписокСтрокаПоискаРасширеннаяПодсказка" id="53"/>
+			</SearchStringAddition>
+			<ViewStatusAddition name="СписокСостояниеПросмотра" id="54">
+				<AdditionSource>
+					<Item>Список</Item>
+					<Type>ViewStatusRepresentation</Type>
+				</AdditionSource>
+				<ContextMenu name="СписокСостояниеПросмотраКонтекстноеМеню" id="55"/>
+				<ExtendedTooltip name="СписокСостояниеПросмотраРасширеннаяПодсказка" id="56"/>
+			</ViewStatusAddition>
+			<SearchControlAddition name="СписокУправлениеПоиском" id="57">
+				<AdditionSource>
+					<Item>Список</Item>
+					<Type>SearchControl</Type>
+				</AdditionSource>
+				<ContextMenu name="СписокУправлениеПоискомКонтекстноеМеню" id="58"/>
+				<ExtendedTooltip name="СписокУправлениеПоискомРасширеннаяПодсказка" id="59"/>
+			</SearchControlAddition>
+			<Events>
+				<Event name="OnActivateRow">СписокПриАктивизацииСтроки</Event>
+				<Event name="NewWriteProcessing">СписокОбработкаЗаписиНового</Event>
+				<Event name="OnGetDataAtServer">СписокПриПолученииДанныхНаСервере</Event>
+			</Events>
+			<ChildItems>
+				<PictureField name="ЕстьФайлы" id="106">
+					<DataPath>Список.ЕстьФайлы</DataPath>
+					<TitleLocation>None</TitleLocation>
+					<HeaderPicture>
+						<xr:Ref>CommonPicture.Скрепка</xr:Ref>
+						<xr:LoadTransparent>false</xr:LoadTransparent>
+					</HeaderPicture>
+					<Width>2</Width>
+					<ValuesPicture>
+						<xr:Ref>CommonPicture.КоллекцияСкрепка</xr:Ref>
+						<xr:LoadTransparent>false</xr:LoadTransparent>
+					</ValuesPicture>
+					<ContextMenu name="ЕстьФайлыКонтекстноеМеню" id="107"/>
+					<ExtendedTooltip name="ЕстьФайлыРасширеннаяПодсказка" id="108"/>
+				</PictureField>
+				<LabelField name="Дата" id="4">
+					<DataPath>Список.Дата</DataPath>
+					<DefaultItem>true</DefaultItem>
+					<ContextMenu name="ДатаКонтекстноеМеню" id="5"/>
+					<ExtendedTooltip name="ДатаExtendedTooltip" id="39"/>
+				</LabelField>
+				<LabelField name="Номер" id="6">
+					<DataPath>Список.Номер</DataPath>
+					<ContextMenu name="НомерКонтекстноеМеню" id="7"/>
+					<ExtendedTooltip name="НомерExtendedTooltip" id="40"/>
+				</LabelField>
+				<LabelField name="Сотрудник" id="16">
+					<DataPath>Список.Сотрудник</DataPath>
+					<ContextMenu name="СотрудникКонтекстноеМеню" id="17"/>
+					<ExtendedTooltip name="СотрудникExtendedTooltip" id="41"/>
+				</LabelField>
+				<LabelField name="СуммаДокумента" id="26">
+					<DataPath>Список.СуммаДокумента</DataPath>
+					<ContextMenu name="СуммаДокументаКонтекстноеМеню" id="27"/>
+					<ExtendedTooltip name="СуммаДокументаExtendedTooltip" id="43"/>
+				</LabelField>
+				<LabelField name="ВидВремени" id="8">
+					<ContextMenu name="ВидВремениКонтекстноеМеню" id="9"/>
+					<ExtendedTooltip name="ВидВремениExtendedTooltip" id="47"/>
+				</LabelField>
+				<LabelField name="ОписаниеДокумента" id="14">
+					<DataPath>Список.ОписаниеДокумента</DataPath>
+					<ContextMenu name="ОписаниеДокументаКонтекстноеМеню" id="15"/>
+					<ExtendedTooltip name="ОписаниеДокументаExtendedTooltip" id="48"/>
+				</LabelField>
+				<LabelField name="Организация" id="18">
+					<DataPath>Список.Организация</DataPath>
+					<Title>
+						<v8:item>
+							<v8:lang>ru</v8:lang>
+							<v8:content>Учреждение</v8:content>
+						</v8:item>
+					</Title>
+					<ContextMenu name="ОрганизацияКонтекстноеМеню" id="19"/>
+					<ExtendedTooltip name="ОрганизацияExtendedTooltip" id="42"/>
+				</LabelField>
+				<LabelField name="Автор" id="20">
+					<DataPath>Список.Автор</DataPath>
+					<ContextMenu name="АвторКонтекстноеМеню" id="21"/>
+					<ExtendedTooltip name="АвторExtendedTooltip" id="49"/>
+				</LabelField>
+				<LabelField name="ПерерасчитываемыйДокумент" id="29">
+					<DataPath>Список.ПерерасчитываемыйДокумент</DataPath>
+					<ContextMenu name="ПерерасчитываемыйДокументКонтекстноеМеню" id="30"/>
+					<ExtendedTooltip name="ПерерасчитываемыйДокументExtendedTooltip" id="50"/>
+				</LabelField>
+				<LabelField name="Ссылка" id="85">
+					<DataPath>Список.Ссылка</DataPath>
+					<UserVisible>
+						<xr:Common>false</xr:Common>
+					</UserVisible>
+					<ContextMenu name="СсылкаКонтекстноеМеню" id="86"/>
+					<ExtendedTooltip name="СсылкаРасширеннаяПодсказка" id="87"/>
+				</LabelField>
+			</ChildItems>
+		</Table>
+	</ChildItems>
+	<Attributes>
+		<Attribute name="Список" id="1">
+			<Type>
+				<v8:Type>cfg:DynamicList</v8:Type>
+			</Type>
+			<MainAttribute>true</MainAttribute>
+			<UseAlways>
+				<Field>Список.ВидРасчета</Field>
+				<Field>Список.Ссылка</Field>
+			</UseAlways>
+			<Settings xsi:type="DynamicList">
+				<ManualQuery>true</ManualQuery>
+				<DynamicDataRead>true</DynamicDataRead>
+				<QueryText>ВЫБРАТЬ
+	ДокументНачислениеПоСреднему.Ссылка КАК Ссылка,
+	ДокументНачислениеПоСреднему.ПометкаУдаления КАК ПометкаУдаления,
+	ДокументНачислениеПоСреднему.Номер КАК Номер,
+	ДокументНачислениеПоСреднему.Дата КАК Дата,
+	ДокументНачислениеПоСреднему.Проведен КАК Проведен,
+	ДокументНачислениеПоСреднему.Автор КАК Автор,
+	ДокументНачислениеПоСреднему.БазоваяСуммаДляРасчетаЕДВ КАК БазоваяСуммаДляРасчетаЕДВ,
+	ДокументНачислениеПоСреднему.БазоваяСуммаДляРасчетаМатПомощи КАК БазоваяСуммаДляРасчетаМатПомощи,
+	ДокументНачислениеПоСреднему.Бухгалтер КАК Бухгалтер,
+	ДокументНачислениеПоСреднему.ВидВремени КАК ВидВремени,
+	ДокументНачислениеПоСреднему.ВидДохода КАК ВидДохода,
+	ДокументНачислениеПоСреднему.ВидОтпуска КАК ВидОтпуска,
+	ДокументНачислениеПоСреднему.ВидРасчета КАК ВидРасчета,
+	ДокументНачислениеПоСреднему.ВсегоДней КАК ВсегоДней,
+	ДокументНачислениеПоСреднему.ВсегоЧасов КАК ВсегоЧасов,
+	ДокументНачислениеПоСреднему.ВыводитьГлБухгалтераВРасшифровкуОтчета КАК ВыводитьГлБухгалтераВРасшифровкуОтчета,
+	ДокументНачислениеПоСреднему.ВыводитьИсполнителяВРасшифровкуРасчета КАК ВыводитьИсполнителяВРасшифровкуРасчета,
+	ДокументНачислениеПоСреднему.ВыводитьРуководителяВРасшифровкуРасчета КАК ВыводитьРуководителяВРасшифровкуРасчета,
+	ДокументНачислениеПоСреднему.ВыходноеПособиеГр12 КАК ВыходноеПособиеГр12,
+	ДокументНачислениеПоСреднему.ДанныеДокумента КАК ДанныеДокумента,
+	ДокументНачислениеПоСреднему.ДатаВедомости КАК ДатаВедомости,
+	ДокументНачислениеПоСреднему.ДатаИндексацииВоВремяОтпуска КАК ДатаИндексацииВоВремяОтпуска,
+	ДокументНачислениеПоСреднему.ДатаКонца КАК ДатаКонца,
+	ДокументНачислениеПоСреднему.ДатаКонцаВыбораНачислений КАК ДатаКонцаВыбораНачислений,
+	ДокументНачислениеПоСреднему.ДатаНачала КАК ДатаНачала,
+	ДокументНачислениеПоСреднему.ДатаНачалаВыбораНачислений КАК ДатаНачалаВыбораНачислений,
+	ДокументНачислениеПоСреднему.ДатаНачалаРасчетногоПериода КАК ДатаНачалаРасчетногоПериода,
+	ДокументНачислениеПоСреднему.ДатаОкончанияРасчетногоПериода КАК ДатаОкончанияРасчетногоПериода,
+	ДокументНачислениеПоСреднему.ДатаПостоянныхНадбавок КАК ДатаПостоянныхНадбавок,
+	ДокументНачислениеПоСреднему.ДатаПостоянныхНадбавокЕДВ КАК ДатаПостоянныхНадбавокЕДВ,
+	ДокументНачислениеПоСреднему.ДатаПриема КАК ДатаПриема,
+	ДокументНачислениеПоСреднему.ДатаПриказа КАК ДатаПриказа,
+	ДокументНачислениеПоСреднему.ДатаУвольнения КАК ДатаУвольнения,
+	ДокументНачислениеПоСреднему.ДебетСчета КАК ДебетСчета,
+	ДокументНачислениеПоСреднему.ДнейПоКалендарю КАК ДнейПоКалендарю,
+	ДокументНачислениеПоСреднему.Дни КАК Дни,
+	ДокументНачислениеПоСреднему.ДокументНДФЛТ60 КАК ДокументНДФЛТ60,
+	ДокументНачислениеПоСреднему.Должность КАК Должность,
+	ДокументНачислениеПоСреднему.ДолжностьИсполнителя КАК ДолжностьИсполнителя,
+	ДокументНачислениеПоСреднему.ДолжностьОтвИсполнителя КАК ДолжностьОтвИсполнителя,
+	ДокументНачислениеПоСреднему.ЗадолженностьГр17 КАК ЗадолженностьГр17,
+	ДокументНачислениеПоСреднему.ЗадолженностьГр18 КАК ЗадолженностьГр18,
+	ДокументНачислениеПоСреднему.ЗаполнятьФормуПо КАК ЗаполнятьФормуПо,
+	ДокументНачислениеПоСреднему.ЗаСчетСредствКомандировка КАК ЗаСчетСредствКомандировка,
+	ДокументНачислениеПоСреднему.Исполнитель КАК Исполнитель,
+	ДокументНачислениеПоСреднему.ИспользоватьОтборПоСтатусамРаботыДля0504425 КАК ИспользоватьОтборПоСтатусамРаботыДля0504425,
+	ДокументНачислениеПоСреднему.КвалификационныйУровень КАК КвалификационныйУровень,
+	ДокументНачислениеПоСреднему.КлассныйЧин КАК КлассныйЧин,
+	ДокументНачислениеПоСреднему.КоличествоСтавок КАК КоличествоСтавок,
+	ДокументНачислениеПоСреднему.Комментарий КАК Комментарий,
+	ДокументНачислениеПоСреднему.КонДата4425 КАК КонДата4425,
+	ДокументНачислениеПоСреднему.КонПериода КАК КонПериода,
+	ДокументНачислениеПоСреднему.КредитСчета КАК КредитСчета,
+	ДокументНачислениеПоСреднему.КЭК КАК КЭК,
+	ДокументНачислениеПоСреднему.МедицинскоеУчреждение КАК МедицинскоеУчреждение,
+	ДокументНачислениеПоСреднему.НачДата4425 КАК НачДата4425,
+	ДокументНачислениеПоСреднему.Начисление КАК Начисление,
+	ДокументНачислениеПоСреднему.НачислениеВыходноеПособие КАК НачислениеВыходноеПособие,
+	ДокументНачислениеПоСреднему.НачислениеДляМатПомощи КАК НачислениеДляМатПомощи,
+	ДокументНачислениеПоСреднему.НачислениеЕДВ КАК НачислениеЕДВ,
+	ДокументНачислениеПоСреднему.НачПериода КАК НачПериода,
+	ДокументНачислениеПоСреднему.НеПроводитьСумму КАК НеПроводитьСумму,
+	ДокументНачислениеПоСреднему.НомерЗапискиРасчета КАК НомерЗапискиРасчета,
+	ДокументНачислениеПоСреднему.НомерПриказа КАК НомерПриказа,
+	ДокументНачислениеПоСреднему.ОписаниеДокумента КАК ОписаниеДокумента,
+	ДокументНачислениеПоСреднему.Организация КАК Организация,
+	ДокументНачислениеПоСреднему.ОрганизацияКомандировки КАК ОрганизацияКомандировки,
+	ДокументНачислениеПоСреднему.ОсвобождатьСтавкуШтатногоРасписания КАК ОсвобождатьСтавкуШтатногоРасписания,
+	ДокументНачислениеПоСреднему.ОснованиеКомандировки КАК ОснованиеКомандировки,
+	ДокументНачислениеПоСреднему.ОтветственныйИсполнитель КАК ОтветственныйИсполнитель,
+	ДокументНачислениеПоСреднему.ОтнестиПриПерерасчетеНаКЭК КАК ОтнестиПриПерерасчетеНаКЭК,
+	ДокументНачислениеПоСреднему.ОтнестиПриПерерасчетеНаНачисление КАК ОтнестиПриПерерасчетеНаНачисление,
+	ДокументНачислениеПоСреднему.ОтнестиПриПерерасчетеНаСтатьюФинансирования КАК ОтнестиПриПерерасчетеНаСтатьюФинансирования,
+	ДокументНачислениеПоСреднему.ПараметрЕДВ КАК ПараметрЕДВ,
+	ДокументНачислениеПоСреднему.ПараметрМатПомощи КАК ПараметрМатПомощи,
+	ДокументНачислениеПоСреднему.ПерерасчитываемыйДокумент КАК ПерерасчитываемыйДокумент,
+	ДокументНачислениеПоСреднему.Период КАК Период,
+	ДокументНачислениеПоСреднему.ПлатежнаяВедомостьНомер КАК ПлатежнаяВедомостьНомер,
+	ДокументНачислениеПоСреднему.Подразделение КАК Подразделение,
+	ДокументНачислениеПоСреднему.ПредоставитьВычет КАК ПредоставитьВычет,
+	ДокументНачислениеПоСреднему.ПредоставитьМатериальнуюПомощь КАК ПредоставитьМатериальнуюПомощь,
+	ДокументНачислениеПоСреднему.Прием КАК Прием,
+	ДокументНачислениеПоСреднему.ПроцентОплатыВыходныхДней КАК ПроцентОплатыВыходныхДней,
+	ДокументНачислениеПоСреднему.РаспорядительУдалить КАК РаспорядительУдалить,
+	ДокументНачислениеПоСреднему.РК КАК РК,
+	ДокументНачислениеПоСреднему.РуководительГруппыУчета КАК РуководительГруппыУчета,
+	ДокументНачислениеПоСреднему.СевНадбавка КАК СевНадбавка,
+	ДокументНачислениеПоСреднему.Сотрудник КАК Сотрудник,
+	ДокументНачислениеПоСреднему.СпособРасчетаЕДВ КАК СпособРасчетаЕДВ,
+	ДокументНачислениеПоСреднему.СпособРасчетаМатПомощи КАК СпособРасчетаМатПомощи,
+	ДокументНачислениеПоСреднему.СпособРасчетаНДФЛТ60Т61 КАК СпособРасчетаНДФЛТ60Т61,
+	ДокументНачислениеПоСреднему.СреднийЗаработок КАК СреднийЗаработок,
+	ДокументНачислениеПоСреднему.СреднийЗаработокРК КАК СреднийЗаработокРК,
+	ДокументНачислениеПоСреднему.СреднийЗаработокСЕВ КАК СреднийЗаработокСЕВ,
+	ДокументНачислениеПоСреднему.СтатусРаботы КАК СтатусРаботы,
+	ДокументНачислениеПоСреднему.СтатьяФинансирования КАК СтатьяФинансирования,
+	ДокументНачислениеПоСреднему.СтатьяФинансированияДляМатПомощи КАК СтатьяФинансированияДляМатПомощи,
+	ДокументНачислениеПоСреднему.СтатьяФинансированияЕДВ КАК СтатьяФинансированияЕДВ,
+	ДокументНачислениеПоСреднему.СтранаГородКомандировки КАК СтранаГородКомандировки,
+	ДокументНачислениеПоСреднему.Сумма КАК Сумма,
+	ДокументНачислениеПоСреднему.СуммаГр10 КАК СуммаГр10,
+	ДокументНачислениеПоСреднему.СуммаГр10Т61 КАК СуммаГр10Т61,
+	ДокументНачислениеПоСреднему.СуммаГр14 КАК СуммаГр14,
+	ДокументНачислениеПоСреднему.СуммаГр15 КАК СуммаГр15,
+	ДокументНачислениеПоСреднему.СуммаГр17 КАК СуммаГр17,
+	ДокументНачислениеПоСреднему.СуммаГр18 КАК СуммаГр18,
+	ДокументНачислениеПоСреднему.СуммаДокумента КАК СуммаДокумента,
+	ДокументНачислениеПоСреднему.СуммаЕДВ КАК СуммаЕДВ,
+	ДокументНачислениеПоСреднему.СуммаЕДВРК КАК СуммаЕДВРК,
+	ДокументНачислениеПоСреднему.СуммаЕДВСЕВ КАК СуммаЕДВСЕВ,
+	ДокументНачислениеПоСреднему.СуммаМатериальнойПомощи КАК СуммаМатериальнойПомощи,
+	ДокументНачислениеПоСреднему.СуммаМатериальнойПомощиРК КАК СуммаМатериальнойПомощиРК,
+	ДокументНачислениеПоСреднему.СуммаМатериальнойПомощиСЕВ КАК СуммаМатериальнойПомощиСЕВ,
+	ДокументНачислениеПоСреднему.СуммаНДФЛГр14 КАК СуммаНДФЛГр14,
+	ДокументНачислениеПоСреднему.СуммаНДФЛГр16 КАК СуммаНДФЛГр16,
+	ДокументНачислениеПоСреднему.СуммаРК КАК СуммаРК,
+	ДокументНачислениеПоСреднему.СуммаСЕВ КАК СуммаСЕВ,
+	ДокументНачислениеПоСреднему.СчитатьВыходнойРабочим КАК СчитатьВыходнойРабочим,
+	ДокументНачислениеПоСреднему.Табель КАК Табель,
+	ДокументНачислениеПоСреднему.ТабНомер КАК ТабНомер,
+	ДокументНачислениеПоСреднему.УчитыватьВсеНачисленияПриРасчетеНДФЛ КАК УчитыватьВсеНачисленияПриРасчетеНДФЛ,
+	ДокументНачислениеПоСреднему.УчитыватьВычетыПриНДФЛ КАК УчитыватьВычетыПриНДФЛ,
+	ДокументНачислениеПоСреднему.УчитыватьОкладПоЧину КАК УчитыватьОкладПоЧину,
+	ДокументНачислениеПоСреднему.УчитыватьОкладПоЧинуЕДВ КАК УчитыватьОкладПоЧинуЕДВ,
+	ДокументНачислениеПоСреднему.УчитыватьПлановыеНачисленияЗаТекущийМесяц КАК УчитыватьПлановыеНачисленияЗаТекущийМесяц,
+	ДокументНачислениеПоСреднему.УчитыватьПостоянныеНадбавки КАК УчитыватьПостоянныеНадбавки,
+	ДокументНачислениеПоСреднему.УчитыватьПостоянныеНадбавкиЕДВ КАК УчитыватьПостоянныеНадбавкиЕДВ,
+	ДокументНачислениеПоСреднему.ФлагВыводитьВсеСФ4425 КАК ФлагВыводитьВсеСФ4425,
+	ДокументНачислениеПоСреднему.ФлагВыплаты КАК ФлагВыплаты,
+	ДокументНачислениеПоСреднему.ФлагИндексацияВПериодОтпуска КАК ФлагИндексацияВПериодОтпуска,
+	ДокументНачислениеПоСреднему.ФлагНДФЛ4425 КАК ФлагНДФЛ4425,
+	ДокументНачислениеПоСреднему.ФлагНеПроводитьВремя КАК ФлагНеПроводитьВремя,
+	ДокументНачислениеПоСреднему.ФлагНеФормироватьЗаписьОбОтпуске КАК ФлагНеФормироватьЗаписьОбОтпуске,
+	ДокументНачислениеПоСреднему.ФлагОкруглятьРасчетноеВремяДо2хЗнаков КАК ФлагОкруглятьРасчетноеВремяДо2хЗнаков,
+	ДокументНачислениеПоСреднему.ФлагПризнакИзмененияТабеляЗаПериод КАК ФлагПризнакИзмененияТабеляЗаПериод,
+	ДокументНачислениеПоСреднему.ФлагПроводитьТолькоРазницуПриПерерасчете КАК ФлагПроводитьТолькоРазницуПриПерерасчете,
+	ДокументНачислениеПоСреднему.ФлагРассчитыватьНесколькоПериодов КАК ФлагРассчитыватьНесколькоПериодов,
+	ДокументНачислениеПоСреднему.ФлагУчитыватьМРОТПриОплатеПоСреднему КАК ФлагУчитыватьМРОТПриОплатеПоСреднему,
+	ДокументНачислениеПоСреднему.ФлажокАнализироватьПериодНачисления КАК ФлажокАнализироватьПериодНачисления,
+	ДокументНачислениеПоСреднему.ФлажокЗаполнятьПоТУЧ КАК ФлажокЗаполнятьПоТУЧ,
+	ДокументНачислениеПоСреднему.ФлажокНДФЛЗаполнятьИЗДокументаНДФЛТ60 КАК ФлажокНДФЛЗаполнятьИЗДокументаНДФЛТ60,
+	ДокументНачислениеПоСреднему.ФлажокНДФЛЗаполнятьИЗДокументаНДФЛТ61 КАК ФлажокНДФЛЗаполнятьИЗДокументаНДФЛТ61,
+	ДокументНачислениеПоСреднему.ФлажокНеИндексировать КАК ФлажокНеИндексировать,
+	ДокументНачислениеПоСреднему.ФлажокНеИсключатьПраздникиДляКалендарныхДнейРасчетногоПериода КАК ФлажокНеИсключатьПраздникиДляКалендарныхДнейРасчетногоПериода,
+	ДокументНачислениеПоСреднему.ФлажокРазворачиватьПоНачислениям КАК ФлажокРазворачиватьПоНачислениям,
+	ДокументНачислениеПоСреднему.ФлажокРассчитатьПоСтавке КАК ФлажокРассчитатьПоСтавке,
+	ДокументНачислениеПоСреднему.ФлажокРедактироватьВручную КАК ФлажокРедактироватьВручную,
+	ДокументНачислениеПоСреднему.ФлажокУчитыватьПраздникиВОтпускеКакРабочийДень КАК ФлажокУчитыватьПраздникиВОтпускеКакРабочийДень,
+	ДокументНачислениеПоСреднему.ЦельКомандировки КАК ЦельКомандировки,
+	ДокументНачислениеПоСреднему.Часы КАК Часы,
+	ДокументНачислениеПоСреднему.ЧислоМесяцевРП КАК ЧислоМесяцевРП,
+	ДокументНачислениеПоСреднему.КЭКДляМатПомощи КАК КЭКДляМатПомощи,
+	ДокументНачислениеПоСреднему.КЭКЕДВ КАК КЭКЕДВ,
+	ДокументНачислениеПоСреднему.ТаблицаДокумента.(
+		Ссылка КАК Ссылка,
+		НомерСтроки КАК НомерСтроки,
+		ВерхнийУровень КАК ВерхнийУровень,
+		Период КАК Период,
+		Дни КАК Дни,
+		Часы КАК Часы,
+		Сумма КАК Сумма,
+		СуммаРК КАК СуммаРК,
+		СуммаСЕВ КАК СуммаСЕВ,
+		Начисление КАК Начисление,
+		Подразделение КАК Подразделение,
+		СтатусРаботы КАК СтатусРаботы,
+		СтатьяФинансирования КАК СтатьяФинансирования,
+		КИНД КАК КИНД,
+		Дата1 КАК Дата1,
+		Дата2 КАК Дата2,
+		ВидВремени КАК ВидВремени,
+		КЭК КАК КЭК,
+		НачПериода КАК НачПериода,
+		КонПериода КАК КонПериода,
+		ВидОтпуска КАК ВидОтпуска,
+		Должность КАК Должность,
+		НачДата КАК НачДата,
+		КонДата КАК КонДата,
+		ПериодМесяц КАК ПериодМесяц,
+		Примечание КАК Примечание,
+		СреднийЗаработок КАК СреднийЗаработок,
+		СреднийЗаработокРК КАК СреднийЗаработокРК,
+		СреднийЗаработокСЕВ КАК СреднийЗаработокСЕВ,
+		РасчетИзМРОТ КАК РасчетИзМРОТ,
+		ЗаСчетРезерваОтпусков КАК ЗаСчетРезерваОтпусков
+	) КАК ТаблицаДокумента,
+	ДокументНачислениеПоСреднему.ТаблицаОтпуска.(
+		Ссылка КАК Ссылка,
+		НомерСтроки КАК НомерСтроки,
+		Флаг КАК Флаг,
+		ВидОтпуска КАК ВидОтпуска,
+		КоличествоДней КАК КоличествоДней,
+		ДатаНачала КАК ДатаНачала,
+		ДатаОкончания КАК ДатаОкончания,
+		ВидВремени КАК ВидВремени,
+		Начисление КАК Начисление,
+		НачПериода КАК НачПериода,
+		КонПериода КАК КонПериода,
+		НомерОтпуска КАК НомерОтпуска,
+		ДнейЗаПериод КАК ДнейЗаПериод
+	) КАК ТаблицаОтпуска,
+	ДокументНачислениеПоСреднему.ТаблицаПремий.(
+		Ссылка КАК Ссылка,
+		НомерСтроки КАК НомерСтроки,
+		Период КАК Период,
+		ВКЛ КАК ВКЛ,
+		Начисление КАК Начисление,
+		СпособВхождения КАК СпособВхождения,
+		Делитель КАК Делитель,
+		Пропорционально КАК Пропорционально,
+		Сумма КАК Сумма,
+		СуммаРК КАК СуммаРК,
+		СуммаСЕВ КАК СуммаСЕВ,
+		Подразделение КАК Подразделение,
+		СтатусРаботы КАК СтатусРаботы,
+		СтатьяФинансирования КАК СтатьяФинансирования,
+		КИНД КАК КИНД,
+		Дата КАК Дата,
+		ИндексироватьПремию КАК ИндексироватьПремию,
+		КЭК КАК КЭК,
+		Уровень КАК Уровень,
+		КИНД2 КАК КИНД2
+	) КАК ТаблицаПремий,
+	ДокументНачислениеПоСреднему.ТаблицаДниКомандировки.(
+		Ссылка КАК Ссылка,
+		НомерСтроки КАК НомерСтроки,
+		Дата КАК Дата,
+		ДеньНедели КАК ДеньНедели,
+		ОплачиваемыеЧасы КАК ОплачиваемыеЧасы,
+		ПроцентОплаты КАК ПроцентОплаты,
+		НачалоПериода КАК НачалоПериода,
+		ПризнакЦвета КАК ПризнакЦвета
+	) КАК ТаблицаДниКомандировки,
+	ДокументНачислениеПоСреднему.ТаблицаИндексации.(
+		Ссылка КАК Ссылка,
+		НомерСтроки КАК НомерСтроки,
+		КИНД КАК КИНД,
+		Период КАК Период,
+		Дата КАК Дата
+	) КАК ТаблицаИндексации,
+	ДокументНачислениеПоСреднему.ТаблицаМестРаботы.(
+		Ссылка КАК Ссылка,
+		НомерСтроки КАК НомерСтроки,
+		Прием КАК Прием,
+		Представление КАК Представление
+	) КАК ТаблицаМестРаботы,
+	ДокументНачислениеПоСреднему.Таблица4425.(
+		Ссылка КАК Ссылка,
+		НомерСтроки КАК НомерСтроки,
+		ИсточникФинансирования КАК ИсточникФинансирования,
+		СтатьяФинансирования КАК СтатьяФинансирования,
+		Начислено КАК Начислено,
+		Удержано КАК Удержано,
+		НДФЛ КАК НДФЛ,
+		Выплачено КАК Выплачено
+	) КАК Таблица4425,
+	ДокументНачислениеПоСреднему.ТаблицаБазы.(
+		Ссылка КАК Ссылка,
+		НомерСтроки КАК НомерСтроки,
+		Период КАК Период,
+		ОтрДни КАК ОтрДни,
+		ОтрЧасы КАК ОтрЧасы,
+		НормаДни КАК НормаДни,
+		НормаЧасы КАК НормаЧасы,
+		КалендарныеОтрДни КАК КалендарныеОтрДни,
+		КалендарныеДниВМесяце КАК КалендарныеДниВМесяце,
+		РасчетноеВремя КАК РасчетноеВремя,
+		Сумма КАК Сумма,
+		СуммаРК КАК СуммаРК,
+		СуммаСЕВ КАК СуммаСЕВ,
+		Начисление КАК Начисление,
+		Подразделение КАК Подразделение,
+		СтатусРаботы КАК СтатусРаботы,
+		СтатьяФинансирования КАК СтатьяФинансирования,
+		КИНД КАК КИНД,
+		КЭК КАК КЭК,
+		Уровень КАК Уровень,
+		КИНД2 КАК КИНД2
+	) КАК ТаблицаБазы,
+	ДокументНачислениеПоСреднему.ТаблицаДолжностей.(
+		Ссылка КАК Ссылка,
+		НомерСтроки КАК НомерСтроки,
+		Должность КАК Должность,
+		Представление КАК Представление
+	) КАК ТаблицаДолжностей,
+	ДокументНачислениеПоСреднему.ТаблицаСтатусов.(
+		Ссылка КАК Ссылка,
+		НомерСтроки КАК НомерСтроки,
+		СтатусРаботы КАК СтатусРаботы
+	) КАК ТаблицаСтатусов,
+	ДокументНачислениеПоСреднему.МоментВремени КАК МоментВремени,
+	ВЫБОР
+		КОГДА НаличиеФайлов.ЕстьФайлы ЕСТЬ NULL
+			ТОГДА 0
+		КОГДА НаличиеФайлов.ЕстьФайлы
+			ТОГДА 1
+		ИНАЧЕ 0
+	КОНЕЦ КАК ЕстьФайлы
+ИЗ
+	Документ.НачислениеПоСреднему КАК ДокументНачислениеПоСреднему
+		ЛЕВОЕ СОЕДИНЕНИЕ РегистрСведений.НаличиеФайлов КАК НаличиеФайлов
+		ПО ДокументНачислениеПоСреднему.Ссылка = НаличиеФайлов.ОбъектСФайлами</QueryText>
+				<MainTable>Document.НачислениеПоСреднему</MainTable>
+				<ListSettings>
+					<dcsset:filter>
+						<dcsset:viewMode>Normal</dcsset:viewMode>
+						<dcsset:userSettingID>dfcece9d-5077-440b-b6b3-45a5cb4538eb</dcsset:userSettingID>
+					</dcsset:filter>
+					<dcsset:order>
+						<dcsset:viewMode>Normal</dcsset:viewMode>
+						<dcsset:userSettingID>88619765-ccb3-46c6-ac52-38e9c992ebd4</dcsset:userSettingID>
+					</dcsset:order>
+					<dcsset:conditionalAppearance>
+						<dcsset:viewMode>Normal</dcsset:viewMode>
+						<dcsset:userSettingID>b75fecce-942b-4aed-abc9-e6a02e460fb3</dcsset:userSettingID>
+					</dcsset:conditionalAppearance>
+					<dcsset:itemsViewMode>Normal</dcsset:itemsViewMode>
+					<dcsset:itemsUserSettingID>911b6018-f537-43e8-a417-da56b22f9aec</dcsset:itemsUserSettingID>
+				</ListSettings>
+			</Settings>
+		</Attribute>
+		<Attribute name="СтрокаОтборы" id="2">
+			<Title>
+				<v8:item>
+					<v8:lang>ru</v8:lang>
+					<v8:content>Строка отборы</v8:content>
+				</v8:item>
+			</Title>
+			<Type>
+				<v8:Type>xs:string</v8:Type>
+				<v8:StringQualifiers>
+					<v8:Length>0</v8:Length>
+					<v8:AllowedLength>Variable</v8:AllowedLength>
+				</v8:StringQualifiers>
+			</Type>
+		</Attribute>
+		<Attribute name="ОтборСотрудник" id="3">
+			<Title>
+				<v8:item>
+					<v8:lang>ru</v8:lang>
+					<v8:content>Сотрудник</v8:content>
+				</v8:item>
+			</Title>
+			<Type>
+				<v8:Type>cfg:CatalogRef.Сотрудники</v8:Type>
+			</Type>
+		</Attribute>
+		<Attribute name="ОтборПодразделение" id="4">
+			<Title>
+				<v8:item>
+					<v8:lang>ru</v8:lang>
+					<v8:content>Подразделение</v8:content>
+				</v8:item>
+			</Title>
+			<Type>
+				<v8:Type>cfg:CatalogRef.Подразделения</v8:Type>
+			</Type>
+		</Attribute>
+		<Attribute name="ОтборОрганизация" id="5">
+			<Title>
+				<v8:item>
+					<v8:lang>ru</v8:lang>
+					<v8:content>Учреждение</v8:content>
+				</v8:item>
+			</Title>
+			<Type>
+				<v8:Type>cfg:CatalogRef.Организации</v8:Type>
+			</Type>
+			<FunctionalOptions>
+				<Item>FunctionalOption.МногофирменныйУчет</Item>
+			</FunctionalOptions>
+		</Attribute>
+		<Attribute name="ПараметрыПодключаемыхКоманд" id="7">
+			<Title>
+				<v8:item>
+					<v8:lang>ru</v8:lang>
+					<v8:content>Параметры подключаемых команд</v8:content>
+				</v8:item>
+			</Title>
+			<Type/>
+		</Attribute>
+		<Attribute name="ОтборСтатьяФинансирования" id="8">
+			<Title>
+				<v8:item>
+					<v8:lang>ru</v8:lang>
+					<v8:content>Статья финансирования</v8:content>
+				</v8:item>
+			</Title>
+			<Type>
+				<v8:Type>v8:ValueListType</v8:Type>
+				<v8:Type>cfg:CatalogRef.СтатьиФинансирования</v8:Type>
+			</Type>
+		</Attribute>
+	</Attributes>
+	<Commands>
+		<Command name="КомандаПодбор" id="1">
+			<Title>
+				<v8:item>
+					<v8:lang>ru</v8:lang>
+					<v8:content>Команда подбор</v8:content>
+				</v8:item>
+			</Title>
+			<ToolTip>
+				<v8:item>
+					<v8:lang>ru</v8:lang>
+					<v8:content>Команда подбор</v8:content>
+				</v8:item>
+			</ToolTip>
+			<Action>КомандаПодбор</Action>
+			<CurrentRowUse>DontUse</CurrentRowUse>
+		</Command>
+	</Commands>
+</Form>
