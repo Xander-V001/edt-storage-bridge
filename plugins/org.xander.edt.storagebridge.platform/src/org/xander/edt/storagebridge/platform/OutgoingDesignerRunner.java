@@ -101,6 +101,24 @@ public final class OutgoingDesignerRunner {
         }
     }
 
+    /**
+     * Objects that Designer itself reported as committed, in its own words
+     * (Документ.X.Форма.Y). Empty when the log is missing or in another
+     * language: the caller must not treat that as "nothing committed".
+     */
+    public static List<String> committedObjects(Path journalDirectory) {
+        Path log = journalDirectory.resolve("commit-designer.log.redacted.txt");
+        String marker = "Объект помещен в хранилище: ";
+        try {
+            return Files.readString(log, StandardCharsets.UTF_8).lines()
+                .map(line -> line.replace("\uFEFF", "").strip())
+                .filter(line -> line.startsWith(marker))
+                .map(line -> line.substring(marker.length()).strip()).toList();
+        } catch (IOException ex) {
+            return List.of();
+        }
+    }
+
     private static boolean oversize(Path file) throws IOException {
         return Files.exists(file) && Files.size(file) > MAX_BYTES;
     }

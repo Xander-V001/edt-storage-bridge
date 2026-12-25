@@ -32,10 +32,30 @@ public final class OutgoingMetadataObjectPlan {
     }
 
     private final Map<String, Owner> owners;
+    private final OutgoingPartsScope.Selection parts;
 
     private OutgoingMetadataObjectPlan(Map<String, Owner> owners) {
+        this(owners, null);
+    }
+
+    private OutgoingMetadataObjectPlan(Map<String, Owner> owners,
+            OutgoingPartsScope.Selection parts) {
+        this.parts = parts;
         this.owners = Collections.unmodifiableMap(new LinkedHashMap<>(owners));
     }
+
+    /** Owner-level plan of a "changed parts only" publication. */
+    public static OutgoingMetadataObjectPlan fromParts(
+            OutgoingPartsScope.Selection selection) throws IOException {
+        var changes = selection.changes();
+        var affected = new java.util.LinkedHashSet<String>();
+        for (var change : changes) affected.add(change.edtOwner());
+        return new OutgoingMetadataObjectPlan(fromDelta(
+            new OutgoingDeltaScanner.Delta(changes, affected)).owners, selection);
+    }
+
+    /** Selected parts, or null when owners are published as whole objects. */
+    public OutgoingPartsScope.Selection parts() { return parts; }
 
     public static OutgoingMetadataObjectPlan fromDelta(
             OutgoingDeltaScanner.Delta delta) throws IOException {

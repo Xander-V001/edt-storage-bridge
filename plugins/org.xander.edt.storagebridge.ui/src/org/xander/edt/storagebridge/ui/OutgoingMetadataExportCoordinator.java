@@ -21,6 +21,7 @@ import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Shell;
 
 import org.xander.edt.storagebridge.core.OutgoingMetadataObjectPlan;
+import org.xander.edt.storagebridge.core.OutgoingPartsScope;
 import org.xander.edt.storagebridge.core.OutgoingWholeObjectWritePlan;
 import org.xander.edt.storagebridge.edt.EdtPublicServiceBridge;
 import org.xander.edt.storagebridge.platform.InfobaseLocation;
@@ -130,6 +131,7 @@ public final class OutgoingMetadataExportCoordinator {
                     monitor.subTask("Экспорт изменённых объектов средствами EDT");
                     int files = 0;
                     OutgoingWholeObjectWritePlan qualifiedWrite = null;
+                    String rejected = "";
                     var exportable = plan.exportableOwners();
                     if (!exportable.isEmpty()) {
                         Path exportRoot = Files.createDirectory(folder.resolve("xml"));
@@ -150,6 +152,9 @@ public final class OutgoingMetadataExportCoordinator {
                                 "owners=" + qualifiedWrite.classicOwners().size()
                                 + " root_files=" + qualifiedWrite.loadFiles().size());
                         } catch (IOException unsupported) {
+                            if (unsupported instanceof OutgoingPartsScope.PartsException) {
+                                rejected = unsupported.getMessage() + "\n";
+                            }
                             event(log, "WRITE_REJECTED",
                                 "reason=" + unsupported.getClass().getSimpleName()
                                 + " code=FULL_OBJECT_SCOPE_UNVERIFIED");
@@ -186,6 +191,7 @@ public final class OutgoingMetadataExportCoordinator {
                     final Path resultDir = folder;
                     final int fileCount = files;
                     final OutgoingWholeObjectWritePlan approvedPlan = qualifiedWrite;
+                    final String rejection = rejected;
                     // A successful preview hands off to another phase that
                     // acquires this same lease. Release synchronously before
                     // posting to SWT, never in a racing Job.finally block.
@@ -239,12 +245,12 @@ public final class OutgoingMetadataExportCoordinator {
                             }
                         } else if (approvedPlan == null && operation != null) {
                             BridgeMcpOperations.failed(operation, "WRITE_SCOPE",
-                                "Экспорт или состав объектов не прошёл проверку "
+                                rejection + "Экспорт или состав объектов не прошёл проверку "
                                 + "допустимой области частичной загрузки.", false);
                         } else if (approvedPlan == null && !shell.isDisposed()) {
                             MessageDialog.openInformation(shell,
                                 "Помещение объектов пока заблокировано",
-                                "Штатный XML-экспорт или состав объектов "
+                                rejection + "Штатный XML-экспорт или состав объектов "
                                 + "не прошёл проверку допустимой области "
                                 + "частичной загрузки. "
                                 + "Данные тестового экспорта сохранены для "

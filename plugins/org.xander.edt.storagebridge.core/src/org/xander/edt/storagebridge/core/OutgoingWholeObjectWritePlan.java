@@ -34,11 +34,28 @@ public final class OutgoingWholeObjectWritePlan {
     private final List<String> loadFiles;
     private final List<String> lockNames;
     private final boolean recursiveRoot;
+    // "Changed parts only": explicit includeChildObjects per object and the
+    // exported files that must not reach Designer. Null/empty otherwise.
+    private final Map<String, Boolean> partLock;
+    private final Map<String, Boolean> partCommit;
+    private final List<String> excludedFiles;
 
     private OutgoingWholeObjectWritePlan(List<String> edtOwners,
             List<String> nativeNames, List<String> exportFiles,
             List<String> loadFiles, List<String> lockNames,
             boolean recursiveRoot) {
+        this(edtOwners, nativeNames, exportFiles, loadFiles, lockNames,
+            recursiveRoot, null, null, List.of());
+    }
+
+    private OutgoingWholeObjectWritePlan(List<String> edtOwners,
+            List<String> nativeNames, List<String> exportFiles,
+            List<String> loadFiles, List<String> lockNames,
+            boolean recursiveRoot, Map<String, Boolean> partLock,
+            Map<String, Boolean> partCommit, List<String> excludedFiles) {
+        this.partLock = partLock;
+        this.partCommit = partCommit;
+        this.excludedFiles = List.copyOf(excludedFiles);
         this.lockNames = List.copyOf(lockNames);
         this.recursiveRoot = recursiveRoot;
         this.edtOwners = List.copyOf(edtOwners);
@@ -61,6 +78,9 @@ public final class OutgoingWholeObjectWritePlan {
                 new LinkedHashSet<>(delta.exportableOwners()))
                 || exportedOwners.size() != delta.exportableOwners().size()) {
             throw new IOException("Native export did not cover all current owners and parent");
+        }
+        if (delta.parts() != null) {
+            return qualifyParts(delta, exportedOwners, exportedNativeNames, files);
         }
         var roots = new LinkedHashMap<String, String>();
         var expectedNames = new LinkedHashSet<String>();
@@ -150,6 +170,96 @@ public final class OutgoingWholeObjectWritePlan {
             delta.removesTopLevelOwners());
     }
 
+    /**
+     * Changed parts only. Every selected part is locked, loaded and committed
+     * without its children; other exported files are removed before Load,
+     * because Designer loads forms and templates lying next to their owner
+     * even when they are not captured (verified with 8.5.1.1621).
+     */
+    private static OutgoingWholeObjectWritePlan qualifyParts(
+            OutgoingMetadataObjectPlan delta, List<String> exportedOwners,
+            List<String> exportedNativeNames, List<String> files) throws IOException {
+        var selection = delta.parts();
+        boolean removes = delta.removesTopLevelOwners();
+        boolean root = exportedOwners.contains("Configuration/Configuration");
+        var lock = new LinkedHashMap<String, Boolean>();
+        var commit = new LinkedHashMap<String, Boolean>();
+        var load = new LinkedHashSet<String>();
+        var required = new LinkedHashSet<String>();
+        if (root) {
+            lock.put("Configuration", removes);
+            commit.put("Configuration", removes);
+            load.add("Configuration.xml");
+        }
+        for (var item : selection.items()) {
+            // Removed owners are captured and removed through the root.
+            if (item.removed() || "Configuration".equals(item.name())) continue;
+            int at = exportedOwners.indexOf(item.owner());
+            String nativeName = at < 0 ? null : exportedNativeNames.get(at);
+            if (nativeName == null || !(item.name().equals(nativeName)
+                    || item.name().startsWith(nativeName + "."))) {
+                throw new OutgoingPartsScope.PartsException("Имя " + item.name()
+                    + " не совпадает с именем объекта в EDT: " + nativeName + ".");
+            }
+            boolean children = item.kind() == OutgoingPartsScope.Kind.WHOLE;
+            if (!item.added()) lock.put(item.name(), children);
+            commit.put(item.name(), children);
+            load.add(item.exportBase() + ".xml");
+            for (String nested : item.nested()) required.add(nested + ".xml");
+        }
+        required.addAll(load);
+        var kept = new LinkedHashSet<String>();
+        var excluded = new LinkedHashSet<String>();
+        for (String path : files) {
+            if (path == null || path.isBlank() || path.indexOf('\\') >= 0
+                    || path.startsWith("/") || path.startsWith(".")
+                    || path.contains("..") || path.indexOf('\n') >= 0
+                    || path.indexOf('\r') >= 0
+                    || !(selection.keeps(path)
+                        || root && OutgoingPartsScope.Selection.rootFile(path)
+                            ? kept : excluded).add(path)) {
+                throw new IOException("Unsafe or duplicate native exported artifact");
+            }
+        }
+        for (String path : required) {
+            if (!kept.contains(path)) {
+                throw new OutgoingPartsScope.PartsException(
+                    "Экспорт EDT не содержит изменённую часть: " + path + ".");
+            }
+        }
+        // The serializer independently validates the native names.
+        OutgoingStorageObjectsXml.createSelected(lock);
+        OutgoingStorageObjectsXml.createSelected(commit);
+        return new OutgoingWholeObjectWritePlan(exportedOwners, exportedNativeNames,
+            new ArrayList<>(kept), new ArrayList<>(load), new ArrayList<>(lock.keySet()),
+            removes, lock, commit, new ArrayList<>(excluded));
+    }
+
+    /**
+     * Removes from this operation's own export directory everything that was
+     * not selected. Does nothing for whole-object publication.
+     */
+    public void removeExcludedFiles(Path exportRoot) throws IOException {
+        if (excludedFiles.isEmpty()) return;
+        for (String name : excludedFiles) {
+            Path file = exportRoot.resolve(name).normalize();
+            if (!file.startsWith(exportRoot.normalize())) {
+                throw new IOException("Unsafe native exported artifact");
+            }
+            Files.delete(file);
+        }
+        try (var walk = Files.walk(exportRoot)) {
+            for (Path directory : walk.filter(p -> !p.equals(exportRoot)
+                    && Files.isDirectory(p, LinkOption.NOFOLLOW_LINKS))
+                    .sorted(java.util.Comparator.reverseOrder()).toList()) {
+                try (var content = Files.list(directory)) {
+                    if (content.findAny().isPresent()) continue;
+                }
+                Files.delete(directory);
+            }
+        }
+    }
+
     public List<String> edtOwners() { return edtOwners; }
     public List<String> nativeNames() { return nativeNames; }
     public List<String> loadFiles() { return loadFiles; }
@@ -160,6 +270,9 @@ public final class OutgoingWholeObjectWritePlan {
     public boolean capturesAllRootChildren() { return recursiveRoot; }
 
     public Set<String> classicOwners() {
+        if (partCommit != null) {
+            return java.util.Collections.unmodifiableSet(partCommit.keySet());
+        }
         return java.util.Collections.unmodifiableSet(
             new LinkedHashSet<>(nativeNames));
     }
@@ -174,10 +287,12 @@ public final class OutgoingWholeObjectWritePlan {
             throw new IOException("Invalid native Lock / Load / Commit scope");
         }
         Files.writeString(lockObjects,
-            OutgoingStorageObjectsXml.createWithRoot(lockOwners(), recursiveRoot),
+            partLock != null ? OutgoingStorageObjectsXml.createSelected(partLock)
+                : OutgoingStorageObjectsXml.createWithRoot(lockOwners(), recursiveRoot),
             StandardCharsets.UTF_8);
         Files.writeString(commitObjects,
-            OutgoingStorageObjectsXml.createWithRoot(classicOwners(), recursiveRoot),
+            partCommit != null ? OutgoingStorageObjectsXml.createSelected(partCommit)
+                : OutgoingStorageObjectsXml.createWithRoot(classicOwners(), recursiveRoot),
             StandardCharsets.UTF_8);
         // Designer consistently recognizes UTF-8 BOM on Windows even for
         // metadata whose names are Cyrillic; keep CRLF like native dump lists.

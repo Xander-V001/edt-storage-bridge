@@ -487,11 +487,16 @@ final class BridgeMcpServer implements AutoCloseable {
                 "protocolVersion", negotiated,
                 "capabilities", Map.of("tools", Map.of("listChanged", false)),
                 "serverInfo", Map.of("name", "edt-storage-bridge", "version", "0.1.0"),
-                "instructions", "Инструменты receive_changes и publish_changes запускают "
+                "instructions", "Инструменты receive_changes, publish_changes и "
+                    + "publish_changed_parts запускают "
                     + "автоматические операции без диалогов в EDT. "
                     + "Получите operationId и вызывайте get_operation_status "
                     + "до завершения. При failed/uncertain нельзя считать изменения "
-                    + "применёнными. Перед помещением проверяются Git, HEAD и PENDING."));
+                    + "применёнными. Перед помещением проверяются Git, HEAD и PENDING. "
+                    + "Для помещения используйте publish_changes. publish_changed_parts "
+                    + "вызывайте только по явной просьбе пользователя поместить только "
+                    + "изменённые части или только названные объекты; его итог "
+                    + "(помещено и не помещено) передайте пользователю."));
         }
         if (method.equals("ping")) return jsonResult(id, Map.of());
         if (method.equals("tools/list")) {
@@ -646,8 +651,9 @@ final class BridgeMcpServer implements AutoCloseable {
         }
         if (!toolNames.containsAll(List.of("list_projects", "get_storage_status",
                 "get_pending_changes", "check_repository_revision",
-                "receive_changes", "publish_changes", "get_operation_status"))) {
-            throw new IOException("MCP tools/list не содержит все семь инструментов.");
+                "receive_changes", "publish_changes", "publish_changed_parts",
+                "get_operation_status"))) {
+            throw new IOException("MCP tools/list не содержит обязательные инструменты.");
         }
         // Exercise a read-only tool, not just tool discovery. This never starts
         // 1C and never changes EDT projects.

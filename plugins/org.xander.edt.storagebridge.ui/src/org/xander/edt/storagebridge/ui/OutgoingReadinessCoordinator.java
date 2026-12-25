@@ -30,18 +30,34 @@ public final class OutgoingReadinessCoordinator {
 
     public static void check(Shell shell, IProject project,
             StorageProjectSettings.Snapshot settings) {
-        checkInternal(shell, project, settings, null);
+        // The project flag concerns only the EDT interface; the manual
+        // Configurator handoff always works with whole objects.
+        checkInternal(shell, project, settings, null,
+            settings.publishChangedParts() && !settings.manualOutgoing()
+                ? PartsRequest.ALL : null);
+    }
+
+    /** "Changed parts only"; objects == null means every changed part. */
+    record PartsRequest(java.util.List<String> objects) {
+        static final PartsRequest ALL = new PartsRequest(null);
+    }
+
+    /** Explicit MCP command: does not read or change the project flag. */
+    static void checkPartsFromMcp(Shell shell, IProject project,
+            StorageProjectSettings.Snapshot settings, PartsRequest parts,
+            BridgeMcpOperations.Operation operation) {
+        checkInternal(shell, project, settings, operation, Objects.requireNonNull(parts));
     }
 
     static void checkFromMcp(Shell shell, IProject project,
             StorageProjectSettings.Snapshot settings,
             BridgeMcpOperations.Operation operation) {
-        checkInternal(shell, project, settings, operation);
+        checkInternal(shell, project, settings, operation, null);
     }
 
     private static void checkInternal(Shell shell, IProject project,
             StorageProjectSettings.Snapshot settings,
-            BridgeMcpOperations.Operation operation) {
+            BridgeMcpOperations.Operation operation, PartsRequest parts) {
         Objects.requireNonNull(shell);
         if (operation != null) BridgeMcpOperations.stage(operation, "REVISION_PREFLIGHT");
         Objects.requireNonNull(project);
@@ -145,13 +161,21 @@ public final class OutgoingReadinessCoordinator {
                                 + "не изменяются.");
                             if (!review) return;
                         }
+                        // Changed parts are defined only by the mirror. Without
+                        // it this stops with an explanation and never falls
+                        // back to whole objects.
+                        if (parts != null) {
+                            MirrorPublishCoordinator.start(shell, project, settings,
+                                git, latest, operation, parts);
+                            return;
+                        }
                         // Mirror mode (off by default): scope = mirror..HEAD
                         // instead of the full dump and EDT comparison.
                         // Manual Configurator handoff keeps the old route.
                         if (settings.mirrorSync() && !settings.manualOutgoing()
                                 && MirrorReceive.ready(project)) {
                             MirrorPublishCoordinator.start(shell, project, settings,
-                                git, latest, operation);
+                                git, latest, operation, null);
                             return;
                         }
                         if (operation == null) {

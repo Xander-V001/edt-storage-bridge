@@ -145,6 +145,7 @@ final class BridgeMcpPanel extends Composite {
             + "check_repository_revision — версия хранилища 1С\n"
             + "receive_changes — автоматическое получение\n"
             + "publish_changes — автоматическое помещение\n"
+            + "publish_changed_parts — помещение только изменённых частей\n"
             + "get_operation_status — состояние операции\n"
             + "create_storage_mirror — создать зеркало хранилища\n"
             + "set_sync_mode — режим синхронизации через зеркало");
@@ -155,7 +156,8 @@ final class BridgeMcpPanel extends Composite {
             + "заменить локальные отличия; в режиме зеркала — трёхстороннее: "
             + "ваши непомещённые правки сохраняются, при правке одного места "
             + "с двух сторон возвращается CONFLICT. Помещение — Lock/Load/Commit "
-            + "целых объектов. Ручной режим EDT не меняется.");
+            + "целых объектов; publish_changed_parts — только изменённых частей, "
+            + "по явной просьбе. Ручной режим EDT не меняется.");
         GridData warningData = new GridData(SWT.FILL, SWT.TOP, true, false);
         warningData.widthHint = DESCRIPTION_WIDTH;
         warning.setLayoutData(warningData);

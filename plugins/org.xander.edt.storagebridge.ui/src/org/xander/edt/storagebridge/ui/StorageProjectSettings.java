@@ -38,6 +38,7 @@ public final class StorageProjectSettings {
     private static final String MANUAL_OUTGOING = "manualOutgoing";
     private static final String OUTGOING_COMMENT_SUFFIX = "outgoingCommentSuffix";
     private static final String MIRROR_SYNC = "mirrorSync";
+    private static final String PUBLISH_CHANGED_PARTS = "publishChangedParts";
 
     /** Matches documented 1C Designer launch switches /F and /S. */
     public enum InfobaseType { FILE, SERVER }
@@ -63,6 +64,7 @@ public final class StorageProjectSettings {
         private final boolean manualOutgoing;
         private final String outgoingCommentSuffix;
         private boolean mirrorSync;
+        private boolean publishChangedParts;
 
         private Snapshot(String address, String username, String password,
                 InfobaseType infobaseType, String infobaseAddress,
@@ -101,6 +103,11 @@ public final class StorageProjectSettings {
          * mirror..HEAD). When off, the mirror is not used at all.
          */
         public boolean mirrorSync() { return mirrorSync; }
+        /**
+         * Off by default: publishing from the EDT interface locks and commits
+         * only the changed parts of objects. MCP tools do not depend on it.
+         */
+        public boolean publishChangedParts() { return publishChangedParts; }
 
         @Override
         public String toString() {
@@ -125,6 +132,8 @@ public final class StorageProjectSettings {
             preferences.getBoolean(MANUAL_OUTGOING, false),
             preferences.get(OUTGOING_COMMENT_SUFFIX, ""));
         snapshot.mirrorSync = preferences.getBoolean(MIRROR_SYNC, false);
+        snapshot.publishChangedParts =
+            preferences.getBoolean(PUBLISH_CHANGED_PARTS, false);
         return snapshot;
     }
 
@@ -133,6 +142,13 @@ public final class StorageProjectSettings {
             throws BackingStoreException {
         Preferences preferences = preferences(project);
         preferences.putBoolean(MIRROR_SYNC, enabled);
+        preferences.flush();
+    }
+
+    public static void savePublishChangedParts(IProject project, boolean enabled)
+            throws BackingStoreException {
+        Preferences preferences = preferences(project);
+        preferences.putBoolean(PUBLISH_CHANGED_PARTS, enabled);
         preferences.flush();
     }
 

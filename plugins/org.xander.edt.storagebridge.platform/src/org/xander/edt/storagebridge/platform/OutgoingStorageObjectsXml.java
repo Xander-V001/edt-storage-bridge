@@ -1,6 +1,8 @@
 package org.xander.edt.storagebridge.platform;
 
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
@@ -38,9 +40,24 @@ public final class OutgoingStorageObjectsXml {
         return createInternal(names, true, rootChildren);
     }
 
+    /** Selection with an individual includeChildObjects value per object. */
+    public static String createSelected(Map<String, Boolean> includeChildren) {
+        return createInternal(new LinkedHashMap<>(includeChildren));
+    }
+
     private static String createInternal(Set<String> explicitClassicNames,
             boolean includeSubordinates, boolean rootChildren) {
         Objects.requireNonNull(explicitClassicNames);
+        var selection = new LinkedHashMap<String, Boolean>();
+        for (String name : explicitClassicNames) {
+            selection.put(name, "Configuration".equals(name)
+                ? rootChildren : includeSubordinates);
+        }
+        return createInternal(selection);
+    }
+
+    private static String createInternal(LinkedHashMap<String, Boolean> selection) {
+        Set<String> explicitClassicNames = selection.keySet();
         if (explicitClassicNames.isEmpty()
                 || explicitClassicNames.size() > MAX_OBJECTS) {
             throw new IllegalArgumentException("Explicit object selection required");
@@ -69,7 +86,7 @@ public final class OutgoingStorageObjectsXml {
         for (String name : objects) {
             if (name.equals("Configuration")) {
                 xml.append("  <Configuration includeChildObjects=\"")
-                    .append(rootChildren ? "true" : "false")
+                    .append(selection.get(name) ? "true" : "false")
                     .append("\"/>\n");
                 continue;
             }
@@ -77,7 +94,7 @@ public final class OutgoingStorageObjectsXml {
             // metadata FQN alphabet contains no XML metacharacters.
             xml.append("  <Object fullName=\"").append(name)
                 .append("\" includeChildObjects=\"")
-                .append(includeSubordinates ? "true" : "false")
+                .append(selection.get(name) ? "true" : "false")
                 .append("\"/>\n");
         }
         return xml.append("</Objects>\n").toString();

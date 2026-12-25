@@ -44,6 +44,7 @@ public final class StorageSettingsDialog extends TitleAreaDialog {
     private Text platformExecutable;
     private Button manualOutgoing;
     private Button mirrorSync;
+    private Button publishChangedParts;
     private Text outgoingCommentSuffix;
     private StorageProjectSettings.Snapshot saved;
     private Label observedRevisionLabel;
@@ -247,6 +248,24 @@ public final class StorageSettingsDialog extends TitleAreaDialog {
         GridData mirrorHintData = new GridData(SWT.FILL, SWT.TOP, true, false);
         mirrorHintData.widthHint = 470;
         mirrorHint.setLayoutData(mirrorHintData);
+
+        publishChangedParts = new Button(outgoing, SWT.CHECK);
+        publishChangedParts.setText("Помещать только изменённые части объектов");
+        publishChangedParts.setSelection(saved != null && saved.publishChangedParts());
+        publishChangedParts.setToolTipText(
+            "Захватываются и помещаются только части, которыми проект отличается "
+            + "от зеркала хранилища: сам объект (свойства, модули, команды), "
+            + "отдельная форма, отдельный макет. Нужны зеркало и полученная через "
+            + "него актуальная версия хранилища. Объект, у которого изменён состав "
+            + "форм или макетов, а также новый или удалённый помещается целиком. "
+            + "В итоге перечисляется помещённое и непомещённое.");
+        Label partsHint = new Label(outgoing, SWT.WRAP);
+        partsHint.setText("Действует на помещение из меню и окон EDT. Если флажок снят, "
+            + "объекты помещаются целиком, со всеми формами и макетами. На команды MCP "
+            + "и ручное помещение через Конфигуратор не влияет.");
+        GridData partsHintData = new GridData(SWT.FILL, SWT.TOP, true, false);
+        partsHintData.widthHint = 470;
+        partsHint.setLayoutData(partsHintData);
 
         new Label(outgoing, SWT.NONE).setText(
             "Дополнительный комментарий при помещении в хранилище:");
@@ -763,6 +782,8 @@ public final class StorageSettingsDialog extends TitleAreaDialog {
                 infobaseUsername.getText(), infobasePassword.getText(),
                 manualOutgoing.getSelection(), outgoingCommentSuffix.getText());
             StorageProjectSettings.saveMirrorSync(project, mirrorSync.getSelection());
+            StorageProjectSettings.savePublishChangedParts(project,
+                publishChangedParts.getSelection());
             setErrorMessage(null);
             return true;
         } catch (IllegalArgumentException ex) {

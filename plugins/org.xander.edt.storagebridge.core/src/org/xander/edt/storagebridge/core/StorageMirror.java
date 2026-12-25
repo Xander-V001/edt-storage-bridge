@@ -170,9 +170,32 @@ public final class StorageMirror {
     public static String writeFromCommit(Path projectDir, String previousMirror,
             String sourceCommit, java.util.Collection<String> owners, long revision)
             throws IOException, InterruptedException {
+        return writeParts(projectDir, previousMirror, sourceCommit,
+            new OutgoingPartsScope.MirrorUpdate(new java.util.LinkedHashSet<>(owners),
+                java.util.Set.of(), Map.of()), revision);
+    }
+
+    /** File content in a commit, or null when the commit has no such file. */
+    public static byte[] content(Path projectDir, String commit, String path)
+            throws IOException, InterruptedException {
+        if (GitCli.run(projectDir, Map.of(), null, "ls-tree", "-z", commit, "--", path)
+                .length == 0) return null;
+        return GitCli.run(projectDir, Map.of(), null, "cat-file", "blob",
+            commit + ":./" + path);
+    }
+
+    /**
+     * Next mirror commit after a publication of changed parts: whole owners
+     * and single files are taken from the published commit (a file deleted
+     * there disappears), partly published descriptors get the given content.
+     * Everything else stays, so unpublished edits remain in mirror..HEAD.
+     */
+    public static String writeParts(Path projectDir, String previousMirror,
+            String sourceCommit, OutgoingPartsScope.MirrorUpdate update, long revision)
+            throws IOException, InterruptedException {
         if (previousMirror == null) throw new IOException("Зеркало ещё не создано");
-        var paths = new java.util.LinkedHashSet<String>();
-        for (String owner : owners) paths.addAll(objectPaths(owner));
+        var paths = new java.util.LinkedHashSet<String>(update.paths());
+        for (String owner : update.wholeOwners()) paths.addAll(objectPaths(owner));
         Path index = Files.createTempFile("edt-storage-mirror-", ".index");
         Files.delete(index);
         var env = Map.of("GIT_INDEX_FILE", index.toString());
@@ -192,6 +215,20 @@ public final class StorageMirror {
                     GitCli.run(projectDir, env, entries.toByteArray(),
                         "update-index", "-z", "--index-info");
                 }
+            }
+            if (!update.contents().isEmpty()) {
+                String prefix = GitCli.text(projectDir, "rev-parse", "--show-prefix");
+                var entries = new ByteArrayOutputStream();
+                for (var e : update.contents().entrySet()) {
+                    String sha = new String(GitCli.run(projectDir, Map.of(), e.getValue(),
+                        "hash-object", "-w", "--no-filters", "--stdin"),
+                        StandardCharsets.UTF_8).strip();
+                    entries.writeBytes(("100644 " + sha + "\t" + prefix + e.getKey())
+                        .getBytes(StandardCharsets.UTF_8));
+                    entries.write(0);
+                }
+                GitCli.run(projectDir, env, entries.toByteArray(),
+                    "update-index", "-z", "--index-info");
             }
             return commit(projectDir, env, revision, previousMirror);
         } finally {

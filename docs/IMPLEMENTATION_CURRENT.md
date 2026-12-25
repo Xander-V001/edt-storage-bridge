@@ -29,6 +29,7 @@
 | Наблюдатель выбора и запись решений | `NativeEdtMergeChoiceObserver`, `ReceiveCompletionRecorder`, `ReceivePendingStore` | [КОД]; связь observer → журнал пока [?] |
 | Предпросмотр и экспорт EDT для помещения | `OutgoingReadinessCoordinator`, `OutgoingMetadataExportCoordinator` | [КОД], были ошибки получения OSGi-сервиса |
 | Помещение Lock → Load → Commit | `OutgoingWholeObjectWriteCoordinator` | **TEST-ONLY**, не доказано безопасное применение |
+| Помещение только изменённых частей | `OutgoingPartsScope`, `EdtDescriptorSections`, `StorageMirror.writeParts` | [КОД]; поведение Конфигуратора и списки проверены на одноразовом хранилище [ОПЫТ 25.12.2026]; в установленной EDT [?] |
 
 ## Практические испытания [ОПЫТ 21.10.2026]
 

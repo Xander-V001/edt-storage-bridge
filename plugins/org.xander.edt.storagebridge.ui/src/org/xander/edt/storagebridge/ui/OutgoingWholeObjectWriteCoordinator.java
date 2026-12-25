@@ -18,6 +18,7 @@ import org.eclipse.swt.widgets.Shell;
 
 import org.xander.edt.storagebridge.core.OutgoingFormCommandCheck;
 import org.xander.edt.storagebridge.core.OutgoingMetadataObjectPlan;
+import org.xander.edt.storagebridge.core.OutgoingPartsScope;
 import org.xander.edt.storagebridge.core.OutgoingWholeObjectWritePlan;
 import org.xander.edt.storagebridge.edt.EdtPublicServiceBridge;
 import org.xander.edt.storagebridge.platform.ChangeDetectionRequest;
@@ -173,6 +174,9 @@ public final class OutgoingWholeObjectWriteCoordinator {
                             || !plan.loadFiles().equals(previewPlan.loadFiles())) {
                         throw new IOException("Selected owners changed after preview");
                     }
+                    // Changed parts only: Designer loads forms and templates
+                    // lying next to their owner even when not captured.
+                    plan.removeExcludedFiles(exportRoot);
                     plan.verifyFiles(exportRoot);
                     // Stale EDT derived data of a form makes the native
                     // export write "0" instead of a defined command; Load
@@ -240,11 +244,15 @@ public final class OutgoingWholeObjectWriteCoordinator {
                     // Mirror mode only: record the published objects in the
                     // storage mirror. Not fatal: Commit already succeeded.
                     String mirrorNote = "";
-                    if (settings.mirrorSync()) {
+                    var parts = sourcePlan.parts();
+                    boolean advanced = false;
+                    if (settings.mirrorSync() || parts != null) {
                         try {
-                            mirrorNote = "\n" + MirrorPublishCoordinator.recordPublished(
+                            var recorded = MirrorPublishCoordinator.recordPublished(
                                 project, reviewedGit, sourcePlan, reviewedRevision,
                                 head(connection, monitor));
+                            advanced = recorded.advanced();
+                            mirrorNote = "\n" + recorded.text();
                         } catch (Exception mirrorFailure) {
                             BridgeActivator.getDefault().getLog().warn(
                                 "Mirror publish record failed: "
@@ -254,7 +262,26 @@ public final class OutgoingWholeObjectWriteCoordinator {
                                 + "принесёт помещённую версию.";
                         }
                     }
+                    // The user must see both what was published and what was not.
+                    String windowNote = mirrorNote;
+                    if (parts != null) {
+                        var logged = OutgoingDesignerRunner.committedObjects(root);
+                        var left = MirrorPublishCoordinator.remaining(
+                            project, reviewedGit, parts, advanced);
+                        String full = parts.report(logged, left, Integer.MAX_VALUE);
+                        windowNote = "\n" + parts.report(logged, left, 20) + mirrorNote
+                            + "\nПолный перечень: " + root.resolve("published-parts.txt");
+                        mirrorNote = "\n" + full + mirrorNote;
+                        try {
+                            Files.writeString(root.resolve("published-parts.txt"), full);
+                        } catch (IOException listFailure) {
+                            BridgeActivator.getDefault().getLog().warn(
+                                "Published parts list was not saved: "
+                                + listFailure.getClass().getSimpleName());
+                        }
+                    }
                     final String publishNote = mirrorNote;
+                    final String dialogNote = windowNote;
                     if (operation != null) BridgeMcpOperations.completed(operation, phase,
                         "Штатный Designer COMMIT завершился с кодом 0. Объектов: "
                         + plan.classicOwners().size()
@@ -268,7 +295,7 @@ public final class OutgoingWholeObjectWriteCoordinator {
                             + plan.classicOwners().size()
                             + ".\nДля получения новой версии хранилища "
                             + "выполните обновление проекта отдельно."
-                            + "\nДиагностика: " + root + publishNote);
+                            + "\nДиагностика: " + root + dialogNote);
                     });
                     return Status.OK_STATUS;
                 } catch (InterruptedException ex) {
@@ -324,6 +351,7 @@ public final class OutgoingWholeObjectWriteCoordinator {
                 "Outgoing metadata publish failed at " + phase, ex));
         Path diagnostic = journal == null ? null : journal.directory();
         String reason = ex instanceof OutgoingFormCommandCheck.EmptyFormCommandsException
+                || ex instanceof OutgoingPartsScope.PartsException
             ? ex.getMessage() + "\n" : "";
         if (operation != null) BridgeMcpOperations.failed(operation, phase,
             reason.isEmpty()

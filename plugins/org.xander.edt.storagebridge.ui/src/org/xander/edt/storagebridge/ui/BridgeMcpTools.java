@@ -49,6 +49,9 @@ final class BridgeMcpTools {
             tool("publish_changes", "Поместить изменения в хранилище",
                 "Автоматически запустить штатную подготовку и Lock/Load/Commit 1С без диалогов. Только если Git чистый, актуальная ревизия обработана и проверена область записи. Возвращает operationId.",
                 true, true),
+            tool("publish_changed_parts", "Поместить только изменённые части",
+                "Вызывать ТОЛЬКО по явной просьбе пользователя поместить только изменённые части или только названные объекты; во всех остальных случаях использовать publish_changes. Захватывает и помещает отдельные объекты хранилища, которыми HEAD отличается от зеркала: сам владелец (свойства, модули, команды), форма, макет. Без objects - все изменённые части; с objects - только указанные. Имя владельца (Document.X) означает только его самого, формы и макеты называют отдельно (Document.X.Form.Y, Document.X.Template.Z). Имя не из изменений - ошибка до записи с перечнем доступных. Требуется готовое зеркало с актуальной версией хранилища. Итог перечисляет помещённое и оставшееся непомещённым - передайте его пользователю. От флажка в настройках проекта не зависит и его не меняет. Возвращает operationId.",
+                true, true),
             tool("get_operation_status", "Результат операции",
                 "Получить текущее состояние и окончательный результат асинхронной операции получения или помещения по operationId.",
                 false, false),
@@ -79,6 +82,12 @@ final class BridgeMcpTools {
                     "Нулевой отсчёт: привести src проекта к зеркалу и закоммитить. "
                     + "Только если непомещённых правок нет. По умолчанию false."));
             }
+            if (name.equals("publish_changed_parts")) {
+                properties.put("objects", Map.of("type", "array", "minItems", 1,
+                    "items", Map.of("type", "string"), "description",
+                    "Полные имена 1С изменённых владельцев или частей: Document.X, "
+                    + "Document.X.Form.Y. Не указывать, чтобы поместить все изменённые части."));
+            }
             if (name.equals("set_sync_mode")) {
                 properties.put("mirrorSync", Map.of("type", "boolean"));
             }
@@ -88,7 +97,8 @@ final class BridgeMcpTools {
         } else if (name.equals("get_operation_status")) {
             schema.put("properties", Map.of("operationId",
                 Map.of("type", "string", "description",
-                    "Идентификатор, полученный от receive_changes или publish_changes")));
+                    "Идентификатор, полученный от receive_changes, publish_changes "
+                    + "или publish_changed_parts")));
             schema.put("required", List.of("operationId"));
         } else {
             schema.put("properties", Map.of());
@@ -112,8 +122,10 @@ final class BridgeMcpTools {
             case "get_storage_status" -> status(project(args));
             case "get_pending_changes" -> pending(project(args), args);
             case "check_repository_revision" -> liveRevision(project(args));
-            case "receive_changes" -> startUnattended(project(args), "receive");
-            case "publish_changes" -> startUnattended(project(args), "publish");
+            case "receive_changes" -> startUnattended(project(args), "receive", null);
+            case "publish_changes" -> startUnattended(project(args), "publish", null);
+            case "publish_changed_parts" -> startUnattended(project(args), "publish_parts",
+                partsRequest(args.get("objects")));
             case "get_operation_status" -> BridgeMcpOperations.status(
                 (String) args.get("operationId"));
             case "create_storage_mirror" -> startMirror(project(args),
@@ -121,6 +133,23 @@ final class BridgeMcpTools {
             case "set_sync_mode" -> setSyncMode(project(args), args.get("mirrorSync"));
             default -> throw new IllegalArgumentException("Неизвестный MCP-инструмент.");
         };
+    }
+
+    private static OutgoingReadinessCoordinator.PartsRequest partsRequest(Object raw) {
+        if (raw == null) return OutgoingReadinessCoordinator.PartsRequest.ALL;
+        if (!(raw instanceof List<?> values) || values.isEmpty()) {
+            throw new IllegalArgumentException(
+                "objects должен быть непустым списком полных имён 1С.");
+        }
+        List<String> names = new ArrayList<>();
+        for (Object value : values) {
+            if (!(value instanceof String name) || name.isBlank()) {
+                throw new IllegalArgumentException(
+                    "objects должен быть непустым списком полных имён 1С.");
+            }
+            names.add(name.strip());
+        }
+        return new OutgoingReadinessCoordinator.PartsRequest(names);
     }
 
     private static IProject project(Map<String, Object> args) {
@@ -191,6 +220,8 @@ final class BridgeMcpTools {
         result.put("reviewedRevision", reviewed > 0 ? reviewed : null);
         result.put("pendingCount", pendingCount >= 0 ? pendingCount : null);
         result.put("mirrorSync", settings.mirrorSync());
+        // Concerns publishing from the EDT interface only.
+        result.put("publishChangedParts", settings.publishChangedParts());
         try {
             java.nio.file.Path dir = java.nio.file.Path.of(project.getLocation().toOSString());
             String mirror = org.xander.edt.storagebridge.core.StorageMirror.head(dir);
@@ -296,7 +327,8 @@ final class BridgeMcpTools {
         return operation.snapshot();
     }
 
-    private static Object startUnattended(IProject project, String action)
+    private static Object startUnattended(IProject project, String action,
+            OutgoingReadinessCoordinator.PartsRequest parts)
             throws Exception {
         StorageProjectSettings.Snapshot settings = configured(project);
         BridgeMcpOperations.Operation operation =
@@ -336,6 +368,9 @@ final class BridgeMcpTools {
                     } else if ("publish".equals(action)) {
                         OutgoingReadinessCoordinator.checkFromMcp(
                             shell, project, settings, operation);
+                    } else if ("publish_parts".equals(action)) {
+                        OutgoingReadinessCoordinator.checkPartsFromMcp(
+                            shell, project, settings, parts, operation);
                     } else {
                         throw new IllegalArgumentException("Unknown MCP action");
                     }
